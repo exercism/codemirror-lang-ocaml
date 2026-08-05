@@ -10,6 +10,7 @@ export declare const identifier: number
 export declare const capitalIdentifier: number
 export declare const LetOperator: number
 export declare const AndOperator: number
+export declare const moduleSegment: number
 export declare const ExtensionSuffix: number
 export declare const Operator: number
 export declare const PrefixOperator: number

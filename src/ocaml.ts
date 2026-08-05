@@ -87,32 +87,39 @@ export const ocamlLanguage = LRLanguage.define({
         // code inside it earned.
         "Attribute/... ItemAttribute/... FloatingAttribute/...": t.meta,
         "Extension/... FloatingExtension/...": t.meta,
-        AttributeName: t.special(t.meta),
+        "AttributeName/...": t.special(t.meta),
         ExtensionSuffix: t.special(t.meta),
         "TypeName MethodType/Definition": t.typeName,
         TypeVariable: t.typeName,
-        CapitalName: t.namespace,
-        "constructorPath/CapitalName ConstructorDeclaration/CapitalName": t.className,
-        VariantTag: t.className,
-        "TypeDefinition/typeBinding/Definition": t.definition(t.typeName),
-        "ModuleName ModuleDefinition/moduleBinding/ModuleName": t.definition(t.namespace),
-        "ModuleTypeDefinition/ModuleName": t.definition(t.namespace),
+        // A capitalised word is a constructor unless a dot marks it as a module,
+        // and the two are told apart by the tokenizer rather than here. What is
+        // left over is the last segment of a module path, which no dot follows.
+        CapitalName: t.className,
+        ModuleSegment: t.namespace,
+        "ModulePath/CapitalName": t.namespace,
+        // The backtick is part of the tag rather than punctuation beside it, so
+        // the whole of `` `Red `` arrives as one range.
+        "VariantTag `": t.className,
+        "TypeDefinition/Definition": t.definition(t.typeName),
+        "ModuleName/CapitalName ModuleName/ModuleSegment": t.definition(t.namespace),
         "FunctionBinding/Definition": t.definition(t.function(t.variableName)),
-        "Method/Definition ClassDefinition/classBinding/Definition":
-          t.definition(t.function(t.propertyName)),
+        "Method/Definition": t.definition(t.function(t.propertyName)),
         "FieldDeclaration/Definition FieldName": t.propertyName,
+        // The name in front of `with` is the record being copied rather than
+        // one of its fields, and it is spelled like a field path because that
+        // is what reads `{a.b with c = 1}`.
+        "RecordExpression/FieldName": t.variableName,
         "LabeledParameter/Definition OptionalParameter/Definition": t.definition(t.propertyName),
         "LabeledArgument/Identifier OptionalArgument/Identifier": t.propertyName,
         Definition: t.definition(t.variableName),
         Identifier: t.variableName,
-        "ApplyExpression/simpleExpression/Identifier": t.function(t.variableName),
         OperatorName: t.function(t.variableName),
         Operator: t.operator,
         PrefixOperator: t.operator,
         "mod land lor lxor lsl lsr asr or": t.operator,
-        "Star Lt Gt Amp Bang ColonEq": t.operator,
+        "Star Lt Gt Amp Bang ColonEq ::": t.operator,
         "Arrow LeftArrow Eq PlusEq": t.definitionOperator,
-        Ellipsis: t.punctuation,
+        "Ellipsis ..": t.punctuation,
         Wildcard: t.special(t.variableName),
         Variance: t.modifier,
         ":>": t.typeOperator,
@@ -126,8 +133,7 @@ export const ocamlLanguage = LRLanguage.define({
         ";;": t.separator,
         "|": t.separator,
         ":": t.punctuation,
-        "~ ?": t.punctuation,
-        "`": t.punctuation
+        "~ ?": t.punctuation
       })
     ]
   }),

@@ -94,7 +94,7 @@ letBinding {
   pattern TypeConstraint? CoercionConstraint? (Eq expression)? ItemAttribute*
 }
 
-FunctionBinding { (Definition | OperatorName) ~bind (!apply parameter)+ }
+FunctionBinding { (Definition | OperatorName) ~bind (!apply Parameter)+ }
 
 TypeDefinition {
   kw<"type"> ExtensionSuffix? Attribute* kw<"nonrec">? typeBinding (kw<"and"> typeBinding)*
@@ -135,7 +135,7 @@ ConstructorDeclaration {
   )? Attribute*
 }
 
-constructorName { CapitalName | EmptyList | UnitLiteral | "::" | OperatorName | Boolean }
+constructorName { capital | EmptyList | UnitLiteral | "::" | OperatorName | boolean }
 
 constructorArguments { RecordDeclaration (!arrow Arrow type)? | type }
 
@@ -203,7 +203,7 @@ ModuleTypeDefinition {
   kw<"module"> kw<"type"> ExtensionSuffix? Attribute* ModuleName ((Eq | ColonEq) moduleType)? ItemAttribute*
 }
 
-ModuleName { CapitalName ~moduleName | Wildcard }
+ModuleName { capital ~moduleName | Wildcard }
 
 functorParameter {
   FunctorParameter { "(" ModuleName (":" moduleType)? ")" } |
@@ -229,7 +229,7 @@ ParenModule {
 }
 
 moduleApplication {
-  modulePath (!attr Attribute)* (!apply moduleArgument)* (!apply ":" moduleType)?
+  ModulePath (!attr Attribute)* (!apply moduleArgument)* (!apply ":" moduleType)?
 }
 
 moduleArgument { "(" moduleExpression ")" | UnitLiteral | Structure }
@@ -242,7 +242,7 @@ Functor { kw<"functor"> functorParameter+ !arrow Arrow moduleExpression }
 // reverse. Both are written with brackets nothing else in the language uses.
 UnpackModule { "(" kw<"val"> expression (":" moduleType)? (":>" moduleType)? ")" }
 
-modulePath { CapitalName ~moduleName (!deref "." CapitalName)* }
+ModulePath { capital ~moduleName (!deref "." capital)* }
 
 moduleType {
   FunctorType |
@@ -250,7 +250,7 @@ moduleType {
 }
 
 moduleTypeApplication {
-  (modulePath | ModuleTypeOf | Signature | "(" moduleType ")") (!attr Attribute)*
+  (ModulePath | ModuleTypeOf | Signature | "(" moduleType ")") (!attr Attribute)*
     (!apply kw<"with"> withConstraint (kw<"and"> withConstraint)*)*
 }
 
@@ -264,8 +264,8 @@ Signature { kw<"sig"> ExtensionSuffix? item* kw<"end"> (!attr Attribute)* }
 
 withConstraint {
   kw<"type"> TypeParameters? typePath (Eq | ColonEq) kw<"private">? type |
-  kw<"module"> kw<"type"> modulePath (Eq | ColonEq) moduleType |
-  kw<"module"> modulePath (Eq | ColonEq) modulePath
+  kw<"module"> kw<"type"> ModulePath (Eq | ColonEq) moduleType |
+  kw<"module"> ModulePath (Eq | ColonEq) ModulePath
 }
 
 // ── Classes ───────────────────────────────────────────────────────────────────
@@ -275,7 +275,7 @@ ClassDefinition {
 }
 
 classBinding {
-  kw<"virtual">? ClassTypeParameters? Definition (!apply parameter)* (":" classType)?
+  kw<"virtual">? ClassTypeParameters? Definition (!apply Parameter)* (":" classType)?
     (Eq classExpression)? ItemAttribute*
 }
 
@@ -294,7 +294,7 @@ classExpression {
   classApplication
 }
 
-ClassFunction { kw<"fun"> parameter+ !arrow Arrow classExpression }
+ClassFunction { kw<"fun"> Parameter+ !arrow Arrow classExpression }
 
 ClassLet { kw<"let"> kw<"rec">? letBinding (kw<"and"> letBinding)* kw<"in"> classExpression }
 
@@ -339,7 +339,7 @@ InstanceVariable {
 }
 
 Method {
-  kw<"method"> fieldFlag* Definition (!apply parameter)* methodType
+  kw<"method"> fieldFlag* Definition (!apply Parameter)* methodType
     (Eq expression)? ItemAttribute*
 }
 
@@ -405,7 +405,10 @@ ObjectType {
   Lt (objectTypeField (";" objectTypeField)*)? (TrailingSemi? Ellipsis)? TrailingSemi? Gt
 }
 
-objectTypeField { MethodType | type }
+// A field of an object type is a method and its type. Written the same way as
+// a labelled argument, and read as a method here, because an object has no
+// arguments to label.
+objectTypeField { MethodType }
 
 MethodType { Definition ":" polyType Attribute* }
 
@@ -423,11 +426,11 @@ VariantConstructor {
   VariantTag (kw<"of"> Amp? type (!product Amp type)*)? Attribute*
 }
 
-VariantTag { "`" (Identifier | CapitalName | Boolean) }
+VariantTag { "`" (Identifier | capital | boolean) }
 
-typePath { (CapitalName (!deref ModuleArguments)* !deref ".")* TypeName }
+typePath { (capital (!deref ModuleArguments)* !deref ".")* TypeName }
 
-ModuleArguments { "(" modulePath ")" }
+ModuleArguments { "(" ModulePath ")" }
 
 TypeName { identifier ~name }
 
@@ -493,13 +496,13 @@ VariantSetPattern { "#" typePath }
 // `M.(p)` opens a module for the length of a pattern, the same way it does for
 // an expression, so a long alternation of one module's constructors names it
 // once.
-OpenPattern { (CapitalName !deref ".")* CapitalName !deref "." ParenPattern }
+OpenPattern { (capital !deref ".")* capital !deref "." ParenPattern }
 
 // A pattern may hold a negative number, and the sign is part of it rather than
 // an operator applied to it.
 SignedLiteral { Operator (IntegerLiteral | FloatLiteral) }
 
-constructorPath { (CapitalName !deref ".")* CapitalName }
+constructorPath { (capital !deref ".")* capital }
 
 ListPattern { "[" pattern (";" pattern)* TrailingSemi? "]" }
 
@@ -509,13 +512,13 @@ ArrayPattern { "[|" pattern (";" pattern)* TrailingSemi? "|]" }
 // `M.{a; b}` opens a module for the length of the pattern, which is how a
 // record whose fields were defined elsewhere is taken apart without naming the
 // module on every one of them.
-RecordPattern { (CapitalName !deref ".")* "{" fieldPattern (";" fieldPattern)* TrailingSemi? "}" }
+RecordPattern { (capital !deref ".")* "{" fieldPattern (";" fieldPattern)* TrailingSemi? "}" }
 
 fieldPattern { FieldPattern | Wildcard }
 
 FieldPattern { fieldPath TypeConstraint? (Eq pattern)? }
 
-fieldPath { (CapitalName !deref ".")* FieldName (!deref "." FieldName)* }
+fieldPath { (capital !deref ".")* FieldName (!deref "." FieldName)* }
 
 FieldName { identifier ~name }
 
@@ -525,7 +528,7 @@ UnpackPattern { "(" kw<"module"> ModuleName (":" moduleType)? ")" }
 
 // ── Parameters ────────────────────────────────────────────────────────────────
 
-parameter {
+Parameter {
   simplePattern |
   LabeledParameter |
   OptionalParameter |
@@ -609,7 +612,7 @@ TryExpression { kw<"try"> ExtensionSuffix? Attribute* expression kw<"with"> matc
 FunctionExpression { kw<"function"> ExtensionSuffix? Attribute* matchArms }
 
 FunExpression {
-  kw<"fun"> ExtensionSuffix? Attribute* parameter+ ReturnType? !arrow Arrow !clause expression
+  kw<"fun"> ExtensionSuffix? Attribute* Parameter+ ReturnType? !arrow Arrow !clause expression
 }
 
 // What a `fun` promises to give back stops short of an arrow of its own, since
@@ -721,7 +724,7 @@ OptionalArgument { "?" Identifier (!deref ":" unaryExpression)? }
 
 simpleExpression {
   atom (
-    !deref "." (Identifier | CapitalName | OperatorName | IndexBrackets) |
+    !deref "." (Identifier | capital | OperatorName | IndexBrackets) |
     !deref "#" (Identifier | "#" typePath) |
     !attr Attribute
   )*
@@ -740,7 +743,7 @@ IndexBrackets {
 atom {
   literal |
   Identifier |
-  CapitalName |
+  capital |
   VariantTag |
   OperatorName |
   ListExpression |
@@ -816,7 +819,7 @@ AttributeName {
   (attributeSegment | keywordSegment) (!deref "." (attributeSegment | keywordSegment))*
 }
 
-attributeSegment { Identifier | CapitalName | Boolean }
+attributeSegment { Identifier | capital | boolean }
 
 keywordSegment {
   kw<"and"> | kw<"as"> | kw<"assert"> | kw<"begin"> | kw<"class"> |
@@ -853,13 +856,13 @@ literal {
   CharLiteral |
   String |
   QuotedString |
-  Boolean |
+  boolean |
   UnitLiteral |
   EmptyList |
   EmptyArray
 }
 
-Boolean { @specialize[@name=Boolean]<identifier, "true" | "false"> }
+boolean { @specialize[@name=Boolean]<identifier, "true" | "false"> }
 
 UnitLiteral { "(" ")" }
 
@@ -869,13 +872,17 @@ EmptyArray { "[|" "|]" }
 
 String { StringStart (StringContent | Escape)* StringEnd }
 
-Wildcard { "_" }
-
 Identifier { identifier ~name }
 
 Definition { identifier ~name }
 
+// A capitalised word names a module or a constructor, and the tokenizer sorts
+// the two by the dot that follows one of them.
+capital { CapitalName | ModuleSegment }
+
 CapitalName { capitalIdentifier ~name }
+
+ModuleSegment { moduleSegment ~name }
 
 kw<word> { @specialize[@name={word}]<identifier, word> }
 
@@ -901,6 +908,7 @@ kw<word> { @specialize[@name={word}]<identifier, word> }
 @external tokens names from "./tokens" {
   identifier,
   capitalIdentifier,
+  moduleSegment,
   LetOperator,
   AndOperator
 }
@@ -961,7 +969,9 @@ kw<word> { @specialize[@name={word}]<identifier, word> }
 
   "[@@@" "[@@" "[@" "[%%" "[%"
   "[|" "|]" "[<" "[>" "{<" ">}"
-  ";;" "::" ".." ":>" "_"
+  ";;" "::" ".." ":>"
+
+  Wildcard { "_" }
   "(" ")" "[" "]" "{" "}"
   "," ";" ":" "." "|" "#" "~" "?" "`"
 

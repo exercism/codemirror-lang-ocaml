@@ -1,0 +1,127 @@
+# A binding and a function
+
+let answer = 42
+
+let add x y = x + y
+
+==>
+
+File(LetDefinition(let,Definition,Eq,IntegerLiteral),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition),Parameter(Definition)),Eq,Identifier,Operator,Identifier))
+
+# A recursive chain
+
+let rec even n = n = 0 || odd (n - 1)
+and odd n = n <> 0 && even (n - 1)
+
+==>
+
+File(LetDefinition(let,rec,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Eq,IntegerLiteral,Operator,ApplyExpression(Identifier,ParenExpression("(",Identifier,Operator,IntegerLiteral,")")),and,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Operator,IntegerLiteral,Operator,ApplyExpression(Identifier,ParenExpression("(",Identifier,Operator,IntegerLiteral,")"))))
+
+# Labelled and optional parameters
+
+let make ~name ?(size = 1) () = name, size
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(LabeledParameter("~",Definition)),Parameter(OptionalParameter("?","(",Definition,Eq,IntegerLiteral,")")),Parameter(UnitLiteral("(",")"))),Eq,TupleExpression(Identifier,",",Identifier)))
+
+# A variant, with an argument and a record
+
+type shape =
+  | Circle of float
+  | Rect of {width: float; height: float}
+
+==>
+
+File(TypeDefinition(type,Definition,Eq,VariantDeclaration("|",ConstructorDeclaration(CapitalName,of,TypeName),"|",ConstructorDeclaration(CapitalName,of,RecordDeclaration("{",FieldDeclaration(Definition,":",TypeName),";",FieldDeclaration(Definition,":",TypeName),"}")))))
+
+# A record, with a mutable field
+
+type point = {x: int; mutable y: int}
+
+==>
+
+File(TypeDefinition(type,Definition,Eq,RecordDeclaration("{",FieldDeclaration(Definition,":",TypeName),";",FieldDeclaration(mutable,Definition,":",TypeName),"}")))
+
+# A parameterised alias and a variance annotation
+
+type 'a tree = Leaf | Node of 'a tree * 'a * 'a tree
+
+type +'a producer = unit -> 'a
+
+==>
+
+File(TypeDefinition(type,TypeParameters(TypeVariable),Definition,Eq,VariantDeclaration(ConstructorDeclaration(CapitalName),"|",ConstructorDeclaration(CapitalName,of,TupleType(TypeVariable,TypeName,Star,TypeVariable,Star,TypeVariable,TypeName)))),TypeDefinition(type,TypeParameters(Variance(Operator),TypeVariable),Definition,Eq,FunctionType(TypeName,Arrow,TypeVariable)))
+
+# A generalised algebraic type
+
+type _ expr =
+  | Int : int -> int expr
+  | Pair : 'a expr * 'b expr -> ('a * 'b) expr
+
+==>
+
+File(TypeDefinition(type,TypeParameters(Wildcard),Definition,Eq,VariantDeclaration("|",ConstructorDeclaration(CapitalName,":",FunctionType(TypeName,Arrow,TypeName,TypeName)),"|",ConstructorDeclaration(CapitalName,":",FunctionType(TupleType(TypeVariable,TypeName,Star,TypeVariable,TypeName),Arrow,ParenType("(",TupleType(TypeVariable,Star,TypeVariable),")"),TypeName)))))
+
+# An extensible type
+
+type error = ..
+
+type error += Timeout of float
+
+==>
+
+File(TypeDefinition(type,Definition,Eq,Ellipsis("..")),TypeDefinition(type,Definition,PlusEq,VariantDeclaration(ConstructorDeclaration(CapitalName,of,TypeName))))
+
+# An exception and an external
+
+exception Not_ready of string
+
+external identity : 'a -> 'a = "%identity"
+
+==>
+
+File(ExceptionDefinition(exception,ConstructorDeclaration(CapitalName,of,TypeName)),External(external,Definition,":",FunctionType(TypeVariable,Arrow,TypeVariable),Eq,String(StringStart,StringContent,StringEnd)))
+
+# A module and the signature it is narrowed to
+
+module Counter : sig
+  type t
+  val zero : t
+end = struct
+  type t = int
+  let zero = 0
+end
+
+==>
+
+File(ModuleDefinition(module,ModuleName(CapitalName),":",Signature(sig,TypeDefinition(type,Definition),ValDeclaration(val,Definition,":",TypeName),end),Eq,Structure(struct,TypeDefinition(type,Definition,Eq,TypeName),LetDefinition(let,Definition,Eq,IntegerLiteral),end)))
+
+# A functor
+
+module Make (H : Hashtbl.HashedType) = struct
+  type key = H.t
+end
+
+==>
+
+File(ModuleDefinition(module,ModuleName(CapitalName),FunctorParameter("(",ModuleName(CapitalName),":",ModulePath(ModuleSegment,".",CapitalName),")"),Eq,Structure(struct,TypeDefinition(type,Definition,Eq,ModuleSegment,".",TypeName),end)))
+
+# Opening and including
+
+open Printf
+
+include Set.Make (String)
+
+==>
+
+File(Open(open,ModulePath(CapitalName)),Include(include,ModulePath(ModuleSegment,".",CapitalName),"(",ModulePath(CapitalName),")"))
+
+# A signature borrowed and one name dropped out of it
+
+module type S = Map.S with type key = string
+
+==>
+
+File(ModuleTypeDefinition(module,type,ModuleName(CapitalName),Eq,ModulePath(ModuleSegment,".",CapitalName),with,type,TypeName,Eq,TypeName))
+

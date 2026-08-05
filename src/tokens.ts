@@ -9,6 +9,7 @@ import {
   capitalIdentifier,
   LetOperator,
   AndOperator,
+  moduleSegment,
   ExtensionSuffix,
   Operator,
   PrefixOperator,
@@ -388,6 +389,12 @@ export const quoted = new ExternalTokenizer((input: InputStream) => {
 /// whole of what lets a constructor pattern be told from the name it binds:
 /// `Some x` matches, and `some x` would be a function nobody may write there.
 ///
+/// A capitalised word with a dot against it is a module and can be nothing
+/// else, so it is read as its own token. That is what tells `Some x` from
+/// `Set.empty` without asking the grammar, which cannot see the dot in time.
+/// A space before the dot is legal and rare, and costs the word its colour
+/// rather than its parse.
+///
 /// `let*` and `and+` are read here too. A binding operator is one word with the
 /// keyword in front of it, and reading the two apart would leave the grammar
 /// with a `let` whose name was an operator.
@@ -418,7 +425,8 @@ export const names = new ExternalTokenizer((input: InputStream) => {
   }
 
   input.advance(length)
-  input.acceptToken(upper ? capitalIdentifier : identifier)
+  if (!upper) return input.acceptToken(identifier)
+  input.acceptToken(input.next == Ch.Dot ? moduleSegment : capitalIdentifier)
 })
 
 // ── Extensions on a keyword ───────────────────────────────────────────────────

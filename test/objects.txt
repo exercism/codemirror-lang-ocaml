@@ -1,0 +1,90 @@
+# A class with a field and a method
+
+class counter init = object
+  val mutable n = init
+  method value = n
+  method incr = n <- n + 1
+end
+
+==>
+
+File(ClassDefinition(class,Definition,Parameter(Definition),Eq,ObjectExpression(object,InstanceVariable(val,mutable,Definition,Eq,Identifier),Method(method,Definition,Eq,Identifier),Method(method,Definition,Eq,AssignExpression(Identifier,LeftArrow,Identifier,Operator,IntegerLiteral)),end)))
+
+# A class type
+
+class type printable = object
+  method to_string : string
+end
+
+==>
+
+File(ClassTypeDefinition(class,type,Definition,Eq,ObjectExpression(object,Method(method,Definition,TypeConstraint(":",TypeName)),end)))
+
+# An object type and a polymorphic variant
+
+type reader = < read : unit -> string; close : unit -> unit >
+
+type colour = [ `Red | `Green | `Blue of int ]
+
+==>
+
+File(TypeDefinition(type,Definition,Eq,ObjectType(Lt,MethodType(Definition,":",FunctionType(TypeName,Arrow,TypeName)),";",MethodType(Definition,":",FunctionType(TypeName,Arrow,TypeName)),Gt)),TypeDefinition(type,Definition,Eq,PolymorphicVariantType("[",VariantConstructor(VariantTag("`",CapitalName)),"|",VariantConstructor(VariantTag("`",CapitalName)),"|",VariantConstructor(VariantTag("`",CapitalName),of,TypeName),"]")))
+
+# A tag matched by the set it belongs to
+
+let is_warm = function
+  | #warm -> true
+  | _ -> false
+
+==>
+
+File(LetDefinition(let,Definition,Eq,FunctionExpression(function,"|",MatchArm(VariantSetPattern("#",TypeName),Arrow,Boolean),"|",MatchArm(Wildcard,Arrow,Boolean))))
+
+# A first class module
+
+module type Show = sig
+  val show : int -> string
+end
+
+let packed = (module Decimal : Show)
+
+let unpacked = let module M = (val packed : Show) in M.show 1
+
+==>
+
+File(ModuleTypeDefinition(module,type,ModuleName(CapitalName),Eq,Signature(sig,ValDeclaration(val,Definition,":",FunctionType(TypeName,Arrow,TypeName)),end)),LetDefinition(let,Definition,Eq,PackModule("(",module,ModulePath(CapitalName),":",ModulePath(CapitalName),")")),LetDefinition(let,Definition,Eq,LetModuleExpression(let,module,ModuleName(CapitalName),Eq,UnpackModule("(",val,Identifier,":",ModulePath(CapitalName),")"),in,ApplyExpression(ModuleSegment,".",Identifier,IntegerLiteral))))
+
+# A module opened for the length of an expression, and of a pattern
+
+let point = Coord.{x = 1; y = 2}
+
+let flat = function
+  | Path.(Pdot (y, _) | Pident y) -> y
+
+==>
+
+File(LetDefinition(let,Definition,Eq,ModuleSegment,".",IndexBrackets("{",SequenceExpression(Identifier,Eq,IntegerLiteral,";",Identifier,Eq,IntegerLiteral),"}")),LetDefinition(let,Definition,Eq,FunctionExpression(function,"|",MatchArm(OpenPattern(ModuleSegment,".",ParenPattern("(",OrPattern(ConstructorPattern(CapitalName,ParenPattern("(",TuplePattern(Definition,",",Wildcard),")")),"|",ConstructorPattern(CapitalName,Definition)),")")),Arrow,Identifier))))
+
+# A preprocessor's own let, and its extension nodes
+
+let%lwt line = read_line () in
+return line
+
+let derived = [%sexp_of: int list]
+
+type t = int [@@deriving sexp, compare]
+
+==>
+
+File(LetExpression(let,ExtensionSuffix,Definition,Eq,ApplyExpression(Identifier,UnitLiteral("(",")")),in,ApplyExpression(Identifier,Identifier)),LetDefinition(let,Definition,Eq,Extension("[%",AttributeName(Identifier),":",TypeName,TypeName,"]")),TypeDefinition(type,Definition,Eq,TypeName,ItemAttribute("[@@",AttributeName(Identifier),TupleExpression(Identifier,",",Identifier),"]")))
+
+# An operator standing where the language reserved a word
+
+let ( mod ) a b = a - b
+
+let shifted = 1 lsl 4
+
+==>
+
+File(LetDefinition(let,FunctionBinding(OperatorName("(",mod,")"),Parameter(Definition),Parameter(Definition)),Eq,Identifier,Operator,Identifier),LetDefinition(let,Definition,Eq,IntegerLiteral,lsl,IntegerLiteral))
+

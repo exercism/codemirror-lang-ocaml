@@ -1,0 +1,153 @@
+# Matching, with a guard and an alternation
+
+let describe n =
+  match n with
+  | 0 -> "none"
+  | 1 | 2 -> "few"
+  | k when k < 0 -> "below"
+  | _ -> "many"
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,Identifier,with,"|",MatchArm(IntegerLiteral,Arrow,String(StringStart,StringContent,StringEnd)),"|",MatchArm(OrPattern(IntegerLiteral,"|",IntegerLiteral),Arrow,String(StringStart,StringContent,StringEnd)),"|",MatchArm(Definition,Guard(when,Identifier,Lt,IntegerLiteral),Arrow,String(StringStart,StringContent,StringEnd)),"|",MatchArm(Wildcard,Arrow,String(StringStart,StringContent,StringEnd)))))
+
+# An exception caught where the value is matched
+
+let head_opt l =
+  match List.hd l with
+  | x -> Some x
+  | exception Failure _ -> None
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,ApplyExpression(ModuleSegment,".",Identifier,Identifier),with,"|",MatchArm(Definition,Arrow,ApplyExpression(CapitalName,Identifier)),"|",MatchArm(ExceptionPattern(exception,ConstructorPattern(CapitalName,Wildcard)),Arrow,CapitalName))))
+
+# A sequence that ends on its separator
+
+let report () =
+  print_endline "a";
+  print_endline "b";
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(UnitLiteral("(",")"))),Eq,SequenceExpression(ApplyExpression(Identifier,String(StringStart,StringContent,StringEnd)),";",ApplyExpression(Identifier,String(StringStart,StringContent,StringEnd)),TrailingSemi)))
+
+# A sequence in front of the bar that ends a clause
+
+let run x =
+  match x with
+  | A -> setup (); go ()
+  | B -> stop ()
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,Identifier,with,"|",MatchArm(CapitalName,Arrow,SequenceExpression(ApplyExpression(Identifier,UnitLiteral("(",")")),";",ApplyExpression(Identifier,UnitLiteral("(",")")))),"|",MatchArm(CapitalName,Arrow,ApplyExpression(Identifier,UnitLiteral("(",")"))))))
+
+# Conditionals and loops
+
+let classify n = if n > 0 then Positive else Negative
+
+let count n =
+  for i = 0 to n - 1 do
+    print_int i
+  done
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,IfExpression(if,Identifier,Gt,IntegerLiteral,then,CapitalName,else,CapitalName)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,ForExpression(for,Definition,Eq,IntegerLiteral,to,Identifier,Operator,IntegerLiteral,do,ApplyExpression(Identifier,Identifier),done)))
+
+# Local bindings and a local open
+
+let area r =
+  let pi = 4.0 *. atan 1.0 in
+  let open Float in
+  pi * r * r
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,LetExpression(let,Definition,Eq,FloatLiteral,Operator,ApplyExpression(Identifier,FloatLiteral),in,LetOpenExpression(let,open,ModulePath(CapitalName),in,Identifier,Star,Identifier,Star,Identifier))))
+
+# Records, lists and arrays
+
+let origin = {x = 0; y = 0}
+
+let moved p = {p with x = p.x + 1}
+
+let names = ["a"; "b"; "c"]
+
+let counts = [|1; 2; 3|]
+
+==>
+
+File(LetDefinition(let,Definition,Eq,RecordExpression("{",RecordField(FieldName,Eq,IntegerLiteral),";",RecordField(FieldName,Eq,IntegerLiteral),"}")),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,RecordExpression("{",FieldName,with,RecordField(FieldName,Eq,Identifier,".",Identifier,Operator,IntegerLiteral),"}")),LetDefinition(let,Definition,Eq,ListExpression("[",String(StringStart,StringContent,StringEnd),";",String(StringStart,StringContent,StringEnd),";",String(StringStart,StringContent,StringEnd),"]")),LetDefinition(let,Definition,Eq,ArrayExpression("[|",IntegerLiteral,";",IntegerLiteral,";",IntegerLiteral,"|]")))
+
+# A function, a fun with a return type, and a labelled argument
+
+let negate = function true -> false | false -> true
+
+let bytes = fun () : int -> 8
+
+let sorted l = List.sort ~compare:Int.compare l
+
+==>
+
+File(LetDefinition(let,Definition,Eq,FunctionExpression(function,MatchArm(Boolean,Arrow,Boolean),"|",MatchArm(Boolean,Arrow,Boolean))),LetDefinition(let,Definition,Eq,FunExpression(fun,Parameter(UnitLiteral("(",")")),ReturnType(":",TypeName),Arrow,IntegerLiteral)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,ApplyExpression(ModuleSegment,".",Identifier,LabeledArgument("~",Identifier,":",ModuleSegment,".",Identifier),Identifier)))
+
+# Operators the language never declared
+
+let ( >>= ) x f = f x
+
+let chained = read () >>= fun line -> print_endline line
+
+==>
+
+File(LetDefinition(let,FunctionBinding(OperatorName("(",Operator,")"),Parameter(Definition),Parameter(Definition)),Eq,ApplyExpression(Identifier,Identifier)),LetDefinition(let,Definition,Eq,ApplyExpression(Identifier,UnitLiteral("(",")")),Operator,FunExpression(fun,Parameter(Definition),Arrow,ApplyExpression(Identifier,Identifier))))
+
+# Strings, characters and a quoted string
+
+let escaped = "a\tb\n"
+
+let letter = 'x'
+
+let raw = {|no \escape here|}
+
+let tagged = {sql|select 1|sql}
+
+==>
+
+File(LetDefinition(let,Definition,Eq,String(StringStart,StringContent,Escape,StringContent,Escape,StringEnd)),LetDefinition(let,Definition,Eq,CharLiteral),LetDefinition(let,Definition,Eq,QuotedString),LetDefinition(let,Definition,Eq,QuotedString))
+
+# Comments, nested and documented
+
+(** The answer. *)
+let answer = 42 (* a note (* inside a note *) here *)
+
+==>
+
+File(DocComment,LetDefinition(let,Definition,Eq,IntegerLiteral),Comment)
+
+# A binding operator and an extension node
+
+let ( let* ) x f = Option.bind x f
+
+let sum a b =
+  let* x = a in
+  let* y = b in
+  Some (x + y)
+
+==>
+
+File(LetDefinition(let,FunctionBinding(OperatorName("(",LetOperator,")"),Parameter(Definition),Parameter(Definition)),Eq,ApplyExpression(ModuleSegment,".",Identifier,Identifier,Identifier)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition),Parameter(Definition)),Eq,LetExpression(LetOperator,Definition,Eq,Identifier,in,LetExpression(LetOperator,Definition,Eq,Identifier,in,ApplyExpression(CapitalName,ParenExpression("(",Identifier,Operator,Identifier,")"))))))
+
+# Attributes and extensions
+
+let slow x = x [@inline never]
+
+let value = [%blob "data"]
+
+[@@@warning "-32"]
+
+==>
+
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Attribute("[@",AttributeName(Identifier),Identifier,"]")),LetDefinition(let,Definition,Eq,Extension("[%",AttributeName(Identifier),String(StringStart,StringContent,StringEnd),"]")),FloatingAttribute("[@@@",AttributeName(Identifier),String(StringStart,StringContent,StringEnd),"]"))
+
