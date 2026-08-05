@@ -46,8 +46,8 @@ let () =
 Measured against the stream mode it replaces, over 1011 files of OCaml from
 CodinCod's language-guessing pool: the stream mode carries a highlighting tag on
 **90.34%** of the text in 8 colours, with 54.99% of it in the busiest one. This
-package tags **98.00%** in 13 colours, with 36.50% in the busiest. Over the same
-1011 files, **88.50%** parse with no error node.
+package tags **97.76%** in 15 colours, with 37.22% in the busiest. Over the same
+1011 files, **88.03%** parse with no error node.
 
 Over the OCaml compiler and standard library, Jane Street's `core` and the dune
 build system, 2996 files and 17.98 MiB, **99.00%** parse with no error node.
