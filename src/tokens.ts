@@ -519,7 +519,7 @@ export const quotes = new ExternalTokenizer((input: InputStream) => {
   let at = 1
   while (input.peek(at) == Ch.Space || input.peek(at) == Ch.Tab) at++
   if (isIdentifierStart(input.peek(at))) {
-    while (isIdentifierStart(input.peek(at)) || isDigit(input.peek(at))) at++
+    while (isIdentifierChar(input.peek(at))) at++
     input.advance(at)
     input.acceptToken(TypeVariable)
   }

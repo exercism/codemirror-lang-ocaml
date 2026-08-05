@@ -219,8 +219,14 @@ moduleExpression {
 }
 
 // A module in brackets, with the signature it is being narrowed to. `include
-// (struct ... end : S)` is how a file hides half of what it just wrote.
-ParenModule { "(" (ModuleTypeOf | moduleExpression) (":" moduleType)? ")" }
+// (struct ... end : S)` is how a file hides half of what it just wrote, and
+// `include (module type of struct ... end with type t := u)` is how it borrows
+// a signature and drops one name out of it.
+ParenModule {
+  "(" (ModuleTypeOf | moduleExpression)
+    (kw<"with"> withConstraint (kw<"and"> withConstraint)*)*
+    (":" moduleType)? ")" (!attr Attribute)*
+}
 
 moduleApplication {
   modulePath (!attr Attribute)* (!apply moduleArgument)* (!apply ":" moduleType)?
@@ -383,7 +389,8 @@ simpleType {
   PolymorphicVariantType |
   ObjectType ~classType |
   ClassTypeName |
-  PackageType
+  PackageType |
+  Extension
 }
 
 TypeArguments { "(" type (!tuple "," type)+ ")" }
@@ -418,7 +425,7 @@ VariantConstructor {
 
 VariantTag { "`" (Identifier | CapitalName | Boolean) }
 
-typePath { (CapitalName (!deref ModuleArguments)? !deref ".")* TypeName }
+typePath { (CapitalName (!deref ModuleArguments)* !deref ".")* TypeName }
 
 ModuleArguments { "(" modulePath ")" }
 
@@ -591,8 +598,12 @@ TryExpression { kw<"try"> ExtensionSuffix? Attribute* expression kw<"with"> matc
 FunctionExpression { kw<"function"> ExtensionSuffix? Attribute* matchArms }
 
 FunExpression {
-  kw<"fun"> ExtensionSuffix? Attribute* parameter+ TypeConstraint? !arrow Arrow !clause expression
+  kw<"fun"> ExtensionSuffix? Attribute* parameter+ ReturnType? !arrow Arrow !clause expression
 }
+
+// What a `fun` promises to give back stops short of an arrow of its own, since
+// the next one belongs to the function rather than to its result type.
+ReturnType { ":" tupleType }
 
 matchArms { "|"? MatchArm (!clause "|" MatchArm)* }
 
@@ -680,7 +691,7 @@ unaryExpression { UnaryExpression | simpleExpression }
 
 UnaryExpression { (PrefixOperator | Bang) !prefix unaryExpression }
 
-ApplyExpression { unaryExpression (!apply argument)+ }
+ApplyExpression { unaryExpression (!apply argument)+ (!attr Attribute)* }
 
 AssertExpression { kw<"assert"> !prefix argument }
 
