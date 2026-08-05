@@ -1,0 +1,923 @@
+// OCaml.
+//
+// One grammar reads both halves of a project. An implementation is a structure
+// and an interface is a signature, and the two share most of their words, so a
+// file here is a run of items and an item may be either. A `.mli` opened by a
+// grammar written only for `.ml` would be an error node per declaration, which
+// is most of the file.
+//
+// Three things in OCaml cannot be said by a context-free rule, and all three
+// live in `src/tokens.ts`. A comment nests and holds strings, so it has to be
+// counted rather than matched. An apostrophe opens a character or names a type
+// variable, and reading forward is what decides which. And an operator is
+// whatever somebody defined it to be, so the tokenizer reads a run of operator
+// characters and hands back everything the language did not reserve.
+//
+// Operator precedence is deliberately flat. OCaml decides it by the first
+// character of the operator, and an editor colours `a + b * c` the same either
+// way, so infix expressions are one left-associative rule and the tree is
+// shallower than the language's own. Nothing a reader sees depends on it.
+//
+// A qualified name is read a segment at a time rather than as a path. `A.B.c`
+// says nothing about where the modules stop and the value begins until its last
+// segment, and a rule that tried to say would have to guess at every dot.
+
+@precedence {
+  deref @left,
+  attr @left,
+  typeApply @left,
+  apply @left,
+  prefix @right,
+  product @left,
+  infix @left,
+  cons @right,
+  arrow @right,
+  orPattern @left,
+  asPattern @left,
+  asType @left,
+  tuple @left,
+  assign @right,
+  ifElse @right,
+  clause @right,
+  seq @right
+}
+
+@top File { item* }
+
+// ── Items ─────────────────────────────────────────────────────────────────────
+
+// A structure item and a signature item stand in the same list. Which of the
+// two a file is made of is a fact about its extension, and an editor is handed
+// the text without one often enough that guessing would be worse than reading
+// both.
+item {
+  declaration |
+  FloatingAttribute |
+  FloatingExtension |
+  DoubleSemi |
+  expression
+}
+
+// The items that open with a word of their own. An attribute whose payload is
+// a signature is told from one whose payload is a type by that word, which is
+// the whole of what makes `[%test_eq: int]` and `[%%rederive: type t = u]`
+// readable by one rule.
+declaration {
+  ClassDefinition |
+  ClassTypeDefinition |
+  ExceptionDefinition |
+  External |
+  Include |
+  LetDefinition |
+  ModuleDefinition |
+  ModuleTypeDefinition |
+  Open |
+  TypeDefinition |
+  ValDeclaration
+}
+
+DoubleSemi { ";;" }
+
+LetDefinition {
+  letKeyword kw<"rec">? letBinding (andKeyword letBinding)*
+}
+
+letKeyword { (kw<"let"> ExtensionSuffix? | LetOperator) Attribute* }
+
+andKeyword { kw<"and"> | AndOperator }
+
+// `let f x = e` names a function, and `let (a, b) = e` takes a pair apart. The
+// two are told apart by what stands after the name: a parameter can only follow
+// the one, and a pattern that is not a bare name can only be the other.
+letBinding {
+  FunctionBinding TypeConstraint? CoercionConstraint? (Eq expression)? ItemAttribute* |
+  pattern TypeConstraint? CoercionConstraint? (Eq expression)? ItemAttribute*
+}
+
+FunctionBinding { (Definition | OperatorName) ~bind (!apply parameter)+ }
+
+TypeDefinition {
+  kw<"type"> ExtensionSuffix? Attribute* kw<"nonrec">? typeBinding (kw<"and"> typeBinding)*
+}
+
+typeBinding {
+  TypeParameters? Definition ((Eq | PlusEq | ColonEq) typeBody)? TypeConstraintClause* ItemAttribute*
+}
+
+// The right of a type definition names a type, lists the constructors of a sum,
+// lists the fields of a record, or says the definition is open and the
+// constructors are somewhere else.
+typeBody {
+  kw<"private">? (
+    Ellipsis |
+    VariantDeclaration |
+    RecordDeclaration |
+    type (Eq kw<"private">? (Ellipsis | VariantDeclaration | RecordDeclaration | type))?
+  )
+}
+
+Ellipsis { ".." }
+
+VariantDeclaration { "|" | "|"? !apply ConstructorDeclaration ("|" ConstructorDeclaration)* }
+
+// A constructor carries its arguments, or is given a signature outright, which
+// is how a generalised type is written down.
+ConstructorDeclaration {
+  Attribute* constructorName (
+    kw<"of"> constructorArguments |
+    ":" constructorSignature |
+    Eq constructorPath
+  )? Attribute*
+}
+
+constructorName { CapitalName | EmptyList | UnitLiteral | "::" | OperatorName }
+
+constructorArguments { RecordDeclaration (!arrow Arrow type)? | type }
+
+constructorSignature { (RecordDeclaration | type) (!arrow Arrow type)? }
+
+RecordDeclaration { "{" FieldDeclaration (";" FieldDeclaration)* ";"? "}" }
+
+FieldDeclaration { kw<"mutable">? Definition ":" polyType Attribute* }
+
+TypeParameters {
+  typeParameter |
+  "(" typeParameter (!tuple "," typeParameter)* ")"
+}
+
+typeParameter { Variance* (TypeVariable | Wildcard) }
+
+Variance { Operator | PrefixOperator | Bang }
+
+ClassTypeParameters { "[" typeParameter (!tuple "," typeParameter)* "]" }
+
+ClassTypeArguments { "[" type ~bracketType (!tuple "," type)* "]" }
+
+TypeConstraintClause { kw<"constraint"> type Eq type }
+
+ExceptionDefinition {
+  kw<"exception"> ExtensionSuffix? ConstructorDeclaration ItemAttribute*
+}
+
+Open { kw<"open"> ExtensionSuffix? Bang? moduleExpression ItemAttribute* }
+
+// `include module type of M` takes what a module has and puts it in a
+// signature, which is the one place a module expression and a module type
+// stand in the same position.
+Include {
+  kw<"include"> ExtensionSuffix? Attribute* (ModuleTypeOf | Signature | moduleExpression)
+    (kw<"with"> withConstraint (kw<"and"> withConstraint)*)* ItemAttribute*
+}
+
+External {
+  kw<"external"> (Definition | OperatorName) ":" polyType Eq (!apply String)+ ItemAttribute*
+}
+
+ValDeclaration {
+  kw<"val"> ExtensionSuffix? Attribute* fieldFlag* (Definition | OperatorName)
+    ":" polyType ItemAttribute*
+}
+
+// ── Modules ───────────────────────────────────────────────────────────────────
+
+// Only a recursive definition names more than one module, and saying so is
+// what keeps the `and` of `S with type t := u and type v := w` from being read
+// as the start of a second module.
+ModuleDefinition {
+  kw<"module"> ExtensionSuffix? Attribute* (
+    kw<"rec"> moduleBinding (kw<"and"> moduleBinding)* |
+    moduleBinding
+  )
+}
+
+moduleBinding {
+  ModuleName (!apply functorParameter)* (":" moduleType)? ((Eq | ColonEq) moduleExpression)? ItemAttribute*
+}
+
+ModuleTypeDefinition {
+  kw<"module"> kw<"type"> ExtensionSuffix? Attribute* ModuleName ((Eq | ColonEq) moduleType)? ItemAttribute*
+}
+
+ModuleName { CapitalName ~moduleName | Wildcard }
+
+functorParameter {
+  FunctorParameter { "(" ModuleName (":" moduleType)? ")" } |
+  UnitLiteral
+}
+
+moduleExpression {
+  Structure |
+  Functor |
+  UnpackModule |
+  ParenModule |
+  moduleApplication
+}
+
+// A module in brackets, with the signature it is being narrowed to. `include
+// (struct ... end : S)` is how a file hides half of what it just wrote.
+ParenModule { "(" moduleExpression (":" moduleType)? ")" }
+
+moduleApplication {
+  modulePath (!attr Attribute)* (!apply moduleArgument)* (!apply ":" moduleType)?
+}
+
+moduleArgument { "(" moduleExpression ")" | UnitLiteral | Structure }
+
+Structure { kw<"struct"> ExtensionSuffix? item* kw<"end"> }
+
+Functor { kw<"functor"> functorParameter+ !arrow Arrow moduleExpression }
+
+// `(val e : S)` turns a value back into a module, and `(module M)` does the
+// reverse. Both are written with brackets nothing else in the language uses.
+UnpackModule { "(" kw<"val"> expression (":" moduleType)? (":>" moduleType)? ")" }
+
+modulePath { CapitalName ~moduleName (!deref "." CapitalName)* }
+
+moduleType {
+  FunctorType |
+  moduleTypeApplication
+}
+
+moduleTypeApplication {
+  (modulePath | ModuleTypeOf | Signature | "(" moduleType ")") (!attr Attribute)*
+    (!apply kw<"with"> withConstraint (kw<"and"> withConstraint)*)*
+}
+
+ModuleTypeOf { kw<"module"> kw<"type"> kw<"of"> moduleExpression }
+
+FunctorType {
+  (kw<"functor">? functorParameter+ | moduleTypeApplication) !arrow Arrow moduleType
+}
+
+Signature { kw<"sig"> ExtensionSuffix? item* kw<"end"> }
+
+withConstraint {
+  kw<"type"> TypeParameters? typePath (Eq | ColonEq) kw<"private">? type |
+  kw<"module"> kw<"type"> modulePath (Eq | ColonEq) moduleType |
+  kw<"module"> modulePath (Eq | ColonEq) modulePath
+}
+
+// ── Classes ───────────────────────────────────────────────────────────────────
+
+ClassDefinition {
+  kw<"class"> ExtensionSuffix? Attribute* classBinding (kw<"and"> classBinding)*
+}
+
+classBinding {
+  kw<"virtual">? ClassTypeParameters? Definition (!apply parameter)* (":" classType)?
+    (Eq classExpression)? ItemAttribute*
+}
+
+ClassTypeDefinition {
+  kw<"class"> kw<"type"> ExtensionSuffix? Attribute* classTypeBinding (kw<"and"> classTypeBinding)*
+}
+
+classTypeBinding {
+  kw<"virtual">? ClassTypeParameters? Definition (Eq classType)? ItemAttribute*
+}
+
+classExpression {
+  ObjectExpression |
+  ClassFunction |
+  ClassLet |
+  classApplication
+}
+
+ClassFunction { kw<"fun"> parameter+ !arrow Arrow classExpression }
+
+ClassLet { kw<"let"> kw<"rec">? letBinding (kw<"and"> letBinding)* kw<"in"> classExpression }
+
+classApplication {
+  (classPath | "(" classExpression (":" classType)? ")") (!apply argument)*
+}
+
+classPath { ClassTypeArguments? typePath ~classType }
+
+classType {
+  ObjectType ~classType |
+  ObjectExpression |
+  ClassArrowType |
+  classPath |
+  "(" classType ")"
+}
+
+ClassArrowType { (Label ":")? tupleType !arrow Arrow classType }
+
+ObjectExpression {
+  kw<"object"> ExtensionSuffix? SelfPattern? classField* kw<"end">
+}
+
+SelfPattern { "(" (pattern | TypeVariable) (":" type)? ")" }
+
+classField {
+  Inherit |
+  InstanceVariable |
+  Method |
+  ClassConstraint |
+  Initializer |
+  FloatingAttribute |
+  FloatingExtension
+}
+
+Inherit {
+  kw<"inherit"> Bang? classExpression (kw<"as"> Definition)? ItemAttribute*
+}
+
+InstanceVariable {
+  kw<"val"> fieldFlag* Definition TypeConstraint? (Eq expression)? ItemAttribute*
+}
+
+Method {
+  kw<"method"> fieldFlag* Definition (!apply parameter)* methodType
+    (Eq expression)? ItemAttribute*
+}
+
+// `!` says the definition is meant to shadow an inherited one, and the compiler
+// warns where it is missing.
+fieldFlag { Bang | kw<"mutable"> | kw<"private"> | kw<"virtual"> }
+
+methodType { TypeConstraint? }
+
+ClassConstraint { kw<"constraint"> type Eq type ItemAttribute* }
+
+Initializer { kw<"initializer"> expression ItemAttribute* }
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+TypeConstraint { ":" polyType }
+
+CoercionConstraint { ":>" type }
+
+polyType { PolyType | type }
+
+PolyType { (TypeVariable+ | kw<"type"> Definition+) "." type }
+
+type { AliasType | FunctionType | tupleType }
+
+// `t as 'a` names the type it stands in, which is how a recursive one is
+// written where there is no definition to be recursive through.
+AliasType { (FunctionType | tupleType) !asType kw<"as"> TypeVariable }
+
+FunctionType { (Label ":")? tupleType !arrow Arrow type }
+
+tupleType { TupleType | appliedType }
+
+TupleType { appliedType (!product Star appliedType)+ }
+
+// A type is applied by standing in front of the name that takes it: `int list`,
+// and then `int list array`. Written the other way round from every other
+// application in the language.
+appliedType { simpleType (!typeApply typePath)* (!attr Attribute)* }
+
+simpleType {
+  TypeVariable |
+  Wildcard |
+  typePath ~classType |
+  TypeArguments typePath |
+  ParenType |
+  PolymorphicVariantType |
+  ObjectType ~classType |
+  ClassTypeName |
+  PackageType
+}
+
+TypeArguments { "(" type (!tuple "," type)+ ")" }
+
+ParenType { "(" type ")" }
+
+ClassTypeName { "#" typePath }
+
+PackageType { "(" kw<"module"> moduleType ")" }
+
+ObjectType {
+  Lt (objectTypeField (";" objectTypeField)*)? (";"? Ellipsis)? ";"? Gt
+}
+
+objectTypeField { MethodType | type }
+
+MethodType { Definition ":" polyType Attribute* }
+
+// A variant type is closed, or open at one end, or open with a list of what it
+// must be able to hold.
+PolymorphicVariantType {
+  "[" "|"? variantField ("|" variantField)* "]" |
+  "[<" "|"? variantField ("|" variantField)* (Gt VariantTag+)? "]" |
+  "[>" ("|"? variantField ("|" variantField)*)? "]"
+}
+
+variantField { VariantConstructor | type ~bracketType }
+
+VariantConstructor {
+  VariantTag (kw<"of"> Amp? type (!product Amp type)*)? Attribute*
+}
+
+VariantTag { "`" (Identifier | CapitalName | Boolean) }
+
+typePath { (CapitalName (!deref ModuleArguments)? !deref ".")* TypeName }
+
+ModuleArguments { "(" modulePath ")" }
+
+TypeName { identifier ~name }
+
+// ── Patterns ──────────────────────────────────────────────────────────────────
+
+pattern { TuplePattern | patternNoTuple }
+
+TuplePattern { patternNoTuple (!tuple "," patternNoTuple)+ }
+
+patternNoTuple { OrPattern | patternNoAlternative }
+
+OrPattern { patternNoAlternative (!orPattern "|" patternNoAlternative)+ }
+
+patternNoAlternative { ConsPattern | patternNoCons }
+
+ConsPattern { patternNoCons (!cons "::" patternNoCons)+ }
+
+patternNoCons { AsPattern | patternNoAs }
+
+// `as` takes a bare name rather than a pattern, so what it names is finished
+// the moment the name is read and a `::` after it still has something to build
+// a list out of.
+AsPattern { patternNoAs !asPattern kw<"as"> Definition }
+
+patternNoAs {
+  ConstructorPattern |
+  LazyPattern |
+  RangePattern |
+  simplePattern
+}
+
+ConstructorPattern { (constructorPath | VariantTag) !apply simplePattern }
+
+LazyPattern { kw<"lazy"> !prefix simplePattern }
+
+RangePattern { CharLiteral !infix Ellipsis CharLiteral }
+
+simplePattern {
+  Definition |
+  OperatorName |
+  Wildcard |
+  literal |
+  constructorPath |
+  VariantTag |
+  ListPattern |
+  ArrayPattern |
+  RecordPattern |
+  ParenPattern |
+  UnpackPattern |
+  Extension |
+  AttributedPattern
+}
+
+AttributedPattern { simplePattern !attr Attribute }
+
+constructorPath { (CapitalName !deref ".")* CapitalName }
+
+ListPattern { "[" pattern (";" pattern)* ";"? "]" }
+
+ArrayPattern { "[|" pattern (";" pattern)* ";"? "|]" }
+
+// `{ a; b = p; _ }` matches a record and says nothing about its other fields.
+RecordPattern { "{" fieldPattern (";" fieldPattern)* ";"? "}" }
+
+fieldPattern { FieldPattern | Wildcard }
+
+FieldPattern { fieldPath TypeConstraint? (Eq pattern)? }
+
+fieldPath { (CapitalName !deref ".")* FieldName (!deref "." FieldName)* }
+
+FieldName { identifier ~name }
+
+ParenPattern { "(" (pattern | ExceptionPattern) (":" polyType)? (":>" type)? ")" }
+
+UnpackPattern { "(" kw<"module"> ModuleName (":" moduleType)? ")" }
+
+// ── Parameters ────────────────────────────────────────────────────────────────
+
+parameter {
+  simplePattern |
+  LabeledParameter |
+  OptionalParameter |
+  LocalType
+}
+
+// `~x` passes the variable under its own name, and `~x:p` renames it on the way
+// in. The colon is the whole of the difference.
+LabeledParameter {
+  "~" Definition |
+  "~" "(" Definition TypeConstraint? ")" |
+  "~" Identifier ":" simplePattern
+}
+
+OptionalParameter {
+  "?" Definition |
+  "?" "(" Definition TypeConstraint? (Eq expression)? ")" |
+  "?" Identifier ":" (simplePattern | DefaultedPattern)
+}
+
+// A default is what tells this from an ordinary bracketed pattern, so the
+// grammar asks for one rather than leaving the two readings to be weighed.
+DefaultedPattern { "(" pattern TypeConstraint? Eq expression ")" }
+
+LocalType { "(" kw<"type"> Definition+ ")" }
+
+Label { "~"? "?"? Identifier }
+
+// ── Expressions ───────────────────────────────────────────────────────────────
+
+expression { SequenceExpression | expressionNoSequence }
+
+// A sequence may end on its separator, which is how `begin f (); g (); end` is
+// written. Spelled as two alternatives rather than one optional tail, so the
+// parser never has to weigh an empty statement against the end of the block.
+// A sequence may end on its separator. Which semicolon is the last one is
+// decided in the tokenizer by what stands after it, because a parser that had
+// to weigh an empty statement against the bar that ends a clause got the bar
+// wrong in every file that wrote one.
+SequenceExpression {
+  expressionNoSequence ((!seq ";" expressionNoSequence)+ (!seq TrailingSemi)? | !seq TrailingSemi)
+}
+
+expressionNoSequence { TupleExpression | expressionNoTuple }
+
+TupleExpression { expressionNoTuple (!tuple "," expressionNoTuple)+ }
+
+expressionNoTuple {
+  LetExpression |
+  LetModuleExpression |
+  LetOpenExpression |
+  LetExceptionExpression |
+  MatchExpression |
+  FunctionExpression |
+  FunExpression |
+  TryExpression |
+  IfExpression |
+  WhileExpression |
+  ForExpression |
+  AssignExpression |
+  infixExpression
+}
+
+LetExpression {
+  letKeyword kw<"rec">? letBinding (andKeyword letBinding)* kw<"in"> !clause expression
+}
+
+LetModuleExpression {
+  letKeyword kw<"module"> moduleBinding kw<"in"> !clause expression
+}
+
+LetOpenExpression {
+  letKeyword kw<"open"> Bang? moduleExpression kw<"in"> !clause expression
+}
+
+LetExceptionExpression {
+  letKeyword kw<"exception"> ConstructorDeclaration kw<"in"> !clause expression
+}
+
+MatchExpression { kw<"match"> ExtensionSuffix? Attribute* expression kw<"with"> matchArms }
+
+TryExpression { kw<"try"> ExtensionSuffix? Attribute* expression kw<"with"> matchArms }
+
+FunctionExpression { kw<"function"> ExtensionSuffix? Attribute* matchArms }
+
+FunExpression {
+  kw<"fun"> ExtensionSuffix? Attribute* parameter+ TypeConstraint? !arrow Arrow !clause expression
+}
+
+matchArms { "|"? MatchArm (!clause "|" MatchArm)* }
+
+// `exception e` catches what the scrutinee raised on its way to being one.
+// It stands only here, which is why it is not one of the patterns.
+MatchArm { (pattern | ExceptionPattern) Guard? !arrow Arrow !clause (expression | Refutation) }
+
+Refutation { "." }
+
+ExceptionPattern { kw<"exception"> pattern }
+
+Guard { kw<"when"> expression }
+
+IfExpression {
+  kw<"if"> ExtensionSuffix? expression kw<"then"> !clause expression
+    (!ifElse kw<"else"> !clause expression)?
+}
+
+WhileExpression {
+  kw<"while"> ExtensionSuffix? expression kw<"do"> expression? kw<"done">
+}
+
+ForExpression {
+  kw<"for"> ExtensionSuffix? pattern Eq expression (kw<"to"> | kw<"downto">)
+    expression kw<"do"> expression? kw<"done">
+}
+
+// The arrow that writes into a mutable field, an array slot or an instance
+// variable. `:=` is not one of these: it is an ordinary function somebody wrote
+// in the standard library.
+AssignExpression { infixExpression !assign LeftArrow expressionNoTuple }
+
+infixExpression {
+  prefixExpression (!infix infixOperator infixOperand)*
+}
+
+// The forms that run to the end of whatever follows them may stand to the
+// right of an operator, and do: `xs >>= function ...` reads to its last clause.
+infixOperand { prefixExpression | extendingExpression }
+
+extendingExpression {
+  FunExpression | FunctionExpression | IfExpression | LetExpression |
+  LetExceptionExpression | LetModuleExpression | LetOpenExpression |
+  MatchExpression | TryExpression
+}
+
+// The reserved symbols that are also somebody's function. OCaml keeps `=`, `<`
+// and their kind for its own rules and then defines them in the standard
+// library too, so a grammar that only knew the rules would read `a = b` as a
+// definition with no name.
+infixOperator {
+  Operator | Star | Eq | Lt | Gt | "::" | Amp | ColonEq |
+  kw<"mod"> | kw<"land"> | kw<"lor"> | kw<"lxor"> | kw<"lsl"> |
+  kw<"lsr"> | kw<"asr"> | kw<"or">
+}
+
+prefixExpression {
+  PrefixExpression { !prefix Operator prefixExpression } |
+  applyExpression
+}
+
+applyExpression {
+  ApplyExpression |
+  AssertExpression |
+  LazyExpression |
+  NewExpression |
+  unaryExpression
+}
+
+// A prefix symbol binds tighter than application, so `f !r` hands over what
+// the reference holds rather than applying `f` to the exclamation mark.
+unaryExpression { UnaryExpression | simpleExpression }
+
+UnaryExpression { (PrefixOperator | Bang) !prefix unaryExpression }
+
+ApplyExpression { unaryExpression (!apply argument)+ }
+
+AssertExpression { kw<"assert"> !prefix argument }
+
+LazyExpression { kw<"lazy"> !prefix argument }
+
+NewExpression { kw<"new"> !prefix classPath }
+
+// An argument is a value, or a value handed over under a name. `~x` on its own
+// passes the variable called `x`, which is why the label and the value are one
+// thing there.
+argument { unaryExpression | LabeledArgument | OptionalArgument }
+
+LabeledArgument { "~" Identifier (!deref ":" simpleExpression)? }
+
+OptionalArgument { "?" Identifier (!deref ":" simpleExpression)? }
+
+simpleExpression {
+  atom (
+    !deref "." (Identifier | CapitalName | OperatorName | IndexBrackets) |
+    !deref "#" (Identifier | "#" typePath) |
+    !attr Attribute
+  )*
+}
+
+// `a.(i)`, `a.[i]` and `a.{i}` read a slot out of an array, a string and a
+// bigarray, and a library may add its own written the same way. The same
+// brackets after a module name open it for the length of what they hold.
+IndexBrackets {
+  "(" expression? ")" |
+  "[" expression? "]" |
+  "{" expression? "}" |
+  "[|" expression? "|]"
+}
+
+atom {
+  literal |
+  Identifier |
+  CapitalName |
+  VariantTag |
+  OperatorName |
+  ListExpression |
+  ArrayExpression |
+  RecordExpression |
+  ObjectCopy |
+  ParenExpression |
+  BeginExpression |
+  ObjectExpression |
+  PackModule |
+  UnpackModule |
+  Extension
+}
+
+// `(+)` names the function the operator stands for, and `( * )` needs its
+// spaces or the comment tokenizer takes it.
+OperatorName {
+  "(" operatorSymbol ")"
+}
+
+operatorSymbol {
+  Operator | PrefixOperator | Star | Eq | Lt | Gt | "::" | Amp | Bang |
+  ColonEq | LetOperator | AndOperator |
+  kw<"mod"> | kw<"land"> | kw<"lor"> | kw<"lxor"> | kw<"lsl"> |
+  kw<"lsr"> | kw<"asr"> | kw<"or">
+}
+
+ListExpression { "[" expressionNoSequence (";" expressionNoSequence)* ";"? "]" }
+
+ArrayExpression { "[|" expressionNoSequence (";" expressionNoSequence)* ";"? "|]" }
+
+// `{ e with a = 1 }` copies a record and changes what it names. Without the
+// `with` it builds one outright, and a field with no value takes the variable
+// spelled the same way.
+RecordExpression {
+  "{" (recordSource kw<"with">)? RecordField (";" RecordField)* ";"? "}"
+}
+
+// What a copy is made from is spelled like a field path, so one rule reads
+// both and the word that follows says which was written.
+recordSource { fieldPath | ParenExpression | BeginExpression }
+
+RecordField { fieldPath TypeConstraint? CoercionConstraint? (Eq expressionNoSequence)? }
+
+ObjectCopy { "{<" (RecordField (";" RecordField)* ";"?)? ">}" }
+
+ParenExpression { "(" expression (":" polyType)? (":>" type)? ")" }
+
+BeginExpression { kw<"begin"> ExtensionSuffix? expression kw<"end"> }
+
+PackModule { "(" kw<"module"> moduleExpression (":" moduleType)? ")" }
+
+// ── Attributes and extensions ─────────────────────────────────────────────────
+
+// `[@a]` marks the thing beside it, `[@@a]` the item above it, and `[@@@a]` the
+// file from there down. The payload is whatever the reader of the attribute
+// wants, so it is read as items, as a type, or as a pattern with a guard.
+Attribute { "[@" AttributeName payload "]" }
+
+ItemAttribute { "[@@" AttributeName payload "]" }
+
+FloatingAttribute { "[@@@" AttributeName payload "]" }
+
+Extension { "[%" AttributeName payload "]" }
+
+FloatingExtension { "[%%" AttributeName payload "]" }
+
+// An attribute is named after whoever reads it, and a preprocessor is free to
+// pick a word the language reserved. `[@@bs.val]` and `[@@js.new]` are both
+// written that way, so a segment after the first may be a keyword; the first
+// may not, or the payload of `[@a let x = 1]` would have nowhere to begin.
+AttributeName { attributeSegment (!deref "." (attributeSegment | keywordSegment))* }
+
+attributeSegment { Identifier | CapitalName | Boolean }
+
+keywordSegment {
+  kw<"and"> | kw<"as"> | kw<"assert"> | kw<"begin"> | kw<"class"> |
+  kw<"constraint"> | kw<"do"> | kw<"done"> | kw<"downto"> | kw<"else"> |
+  kw<"end"> | kw<"exception"> | kw<"external"> | kw<"for"> | kw<"fun"> |
+  kw<"function"> | kw<"functor"> | kw<"if"> | kw<"in"> | kw<"include"> |
+  kw<"inherit"> | kw<"initializer"> | kw<"land"> | kw<"lazy"> | kw<"let"> |
+  kw<"lor"> | kw<"lsl"> | kw<"lsr"> | kw<"lxor"> | kw<"match"> |
+  kw<"method"> | kw<"mod"> | kw<"module"> | kw<"mutable"> | kw<"new"> |
+  kw<"nonrec"> | kw<"object"> | kw<"of"> | kw<"open"> | kw<"or"> |
+  kw<"private"> | kw<"rec"> | kw<"sig"> | kw<"struct"> | kw<"then"> |
+  kw<"to"> | kw<"try"> | kw<"type"> | kw<"val"> | kw<"virtual"> |
+  kw<"when"> | kw<"while"> | kw<"with">
+}
+
+payload {
+  item* |
+  ":" (declaration+ | type) |
+  "?" pattern Guard?
+}
+
+// ── Literals ──────────────────────────────────────────────────────────────────
+
+literal {
+  IntegerLiteral |
+  FloatLiteral |
+  CharLiteral |
+  String |
+  QuotedString |
+  Boolean |
+  UnitLiteral |
+  EmptyList |
+  EmptyArray
+}
+
+Boolean { @specialize[@name=Boolean]<identifier, "true" | "false"> }
+
+UnitLiteral { "(" ")" }
+
+EmptyList { "[" "]" }
+
+EmptyArray { "[|" "|]" }
+
+String { StringStart (StringContent | Escape)* StringEnd }
+
+Wildcard { "_" }
+
+Identifier { identifier ~name }
+
+Definition { identifier ~name }
+
+CapitalName { capitalIdentifier ~name }
+
+kw<word> { @specialize[@name={word}]<identifier, word> }
+
+@skip { spaces | newline | Comment | DocComment | LineDirective }
+
+@external tokens comments from "./tokens" {
+  Comment,
+  DocComment
+}
+
+@external tokens directives from "./tokens" {
+  LineDirective
+}
+
+@external tokens semicolons from "./tokens" {
+  TrailingSemi
+}
+
+@external tokens quoted from "./tokens" {
+  QuotedString
+}
+
+@external tokens names from "./tokens" {
+  identifier,
+  capitalIdentifier,
+  LetOperator,
+  AndOperator
+}
+
+@external tokens extensions from "./tokens" {
+  ExtensionSuffix
+}
+
+@external tokens operators from "./tokens" {
+  Operator,
+  PrefixOperator
+}
+
+@external tokens quotes from "./tokens" {
+  CharLiteral,
+  TypeVariable
+}
+
+@external tokens strings from "./tokens" {
+  StringStart,
+  StringContent,
+  StringEnd,
+  Escape
+}
+
+@tokens {
+  spaces[@export] { $[ \t\u{b}\u{c}\u{a0}\u{1680}\u{2000}-\u{200a}\u{202f}\u{205f}\u{3000}\u{feff}]+ }
+  newline[@export] { $[\r\n\u{2028}\u{2029}] }
+
+  IntegerLiteral {
+    ("0" $[xX] $[0-9a-fA-F_]+ |
+     "0" $[oO] $[0-7_]+ |
+     "0" $[bB] $[01_]+ |
+     $[0-9] $[0-9_]*) $[lLn]?
+  }
+
+  // A float may stop at its point: `1.` is a number and `1.0` is the same
+  // number. The hexadecimal form spells its exponent with `p`, because `e` is
+  // already a digit there.
+  FloatLiteral {
+    "0" $[xX] $[0-9a-fA-F_]+ ("." $[0-9a-fA-F_]*)? ($[pP] $[+\-]? $[0-9] $[0-9_]*)? |
+    $[0-9] $[0-9_]* "." $[0-9_]* ($[eE] $[+\-]? $[0-9] $[0-9_]*)? |
+    $[0-9] $[0-9_]* $[eE] $[+\-]? $[0-9] $[0-9_]*
+  }
+
+  Star { "*" }
+  Lt { "<" }
+  Gt { ">" }
+  Amp { "&" }
+  Bang { "!" }
+  ColonEq { ":=" }
+
+  Arrow { "->" }
+  LeftArrow { "<-" }
+  Eq { "=" }
+  PlusEq { "+=" }
+
+  "[@@@" "[@@" "[@" "[%%" "[%"
+  "[|" "|]" "[<" "[>" "{<" ">}"
+  ";;" "::" ".." ":>" "_"
+  "(" ")" "[" "]" "{" "}"
+  "," ";" ":" "." "|" "#" "~" "?" "`"
+
+  @precedence { FloatLiteral, IntegerLiteral, ".." }
+  @precedence { "[@@@", "[@@", "[@", "[%%", "[%", "[|", "[<", "[>", "[" }
+  @precedence { ">}", Gt }
+  @precedence { ";;", ";" }
+  @precedence { "::", ColonEq, ":>", ":" }
+  @precedence { "..", "." }
+  @precedence { LeftArrow, Lt }
+}
+
+@detectDelim
