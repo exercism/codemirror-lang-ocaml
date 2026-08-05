@@ -478,11 +478,16 @@ simplePattern {
   RecordPattern |
   ParenPattern |
   UnpackPattern |
+  VariantSetPattern |
   Extension |
   AttributedPattern
 }
 
 AttributedPattern { simplePattern !attr Attribute }
+
+// `#t` matches every tag the polymorphic variant type `t` is made of, which is
+// how a handler takes one library's events and leaves the rest alone.
+VariantSetPattern { "#" typePath }
 
 // A pattern may hold a negative number, and the sign is part of it rather than
 // an operator applied to it.
@@ -580,15 +585,15 @@ LetExpression {
 }
 
 LetModuleExpression {
-  letKeyword kw<"module"> moduleBinding kw<"in"> !clause expression
+  letKeyword kw<"module"> ExtensionSuffix? moduleBinding kw<"in"> !clause expression
 }
 
 LetOpenExpression {
-  letKeyword kw<"open"> Bang? moduleExpression kw<"in"> !clause expression
+  letKeyword kw<"open"> ExtensionSuffix? Bang? moduleExpression kw<"in"> !clause expression
 }
 
 LetExceptionExpression {
-  letKeyword kw<"exception"> ConstructorDeclaration kw<"in"> !clause expression
+  letKeyword kw<"exception"> ExtensionSuffix? ConstructorDeclaration kw<"in"> !clause expression
 }
 
 MatchExpression { kw<"match"> ExtensionSuffix? Attribute* expression kw<"with"> matchArms }
@@ -704,9 +709,9 @@ NewExpression { kw<"new"> !prefix classPath }
 // thing there.
 argument { unaryExpression | LabeledArgument | OptionalArgument }
 
-LabeledArgument { "~" (Identifier | Wildcard) (!deref ":" simpleExpression)? }
+LabeledArgument { "~" (Identifier | Wildcard) (!deref ":" unaryExpression)? }
 
-OptionalArgument { "?" Identifier (!deref ":" simpleExpression)? }
+OptionalArgument { "?" Identifier (!deref ":" unaryExpression)? }
 
 simpleExpression {
   atom (
@@ -770,7 +775,7 @@ RecordExpression {
 
 // What a copy is made from is spelled like a field path, so one rule reads
 // both and the word that follows says which was written.
-recordSource { fieldPath | ParenExpression | BeginExpression }
+recordSource { fieldPath | ParenExpression | BeginExpression | UnaryExpression }
 
 RecordField { fieldPath TypeConstraint? CoercionConstraint? (Eq expressionNoSequence)? }
 
