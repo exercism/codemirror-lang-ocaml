@@ -477,6 +477,7 @@ simplePattern {
   ArrayPattern |
   RecordPattern |
   ParenPattern |
+  OpenPattern |
   UnpackPattern |
   VariantSetPattern |
   Extension |
@@ -488,6 +489,11 @@ AttributedPattern { simplePattern !attr Attribute }
 // `#t` matches every tag the polymorphic variant type `t` is made of, which is
 // how a handler takes one library's events and leaves the rest alone.
 VariantSetPattern { "#" typePath }
+
+// `M.(p)` opens a module for the length of a pattern, the same way it does for
+// an expression, so a long alternation of one module's constructors names it
+// once.
+OpenPattern { (CapitalName !deref ".")* CapitalName !deref "." ParenPattern }
 
 // A pattern may hold a negative number, and the sign is part of it rather than
 // an operator applied to it.
