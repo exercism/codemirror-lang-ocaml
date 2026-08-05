@@ -142,8 +142,10 @@ function isOperatorChar(ch: number) {
 }
 
 // The characters a binding operator may be spelled with. `let*` and `and+` bind
-// through a monad, and the set is narrower than an ordinary operator's: a `let`
-// followed by a colon or a dot is a `let` with punctuation after it.
+// through a monad, and the set is narrower than an ordinary operator's. A
+// percent is missing from it on purpose: `let%lwt` hands the binding to a
+// preprocessor and is a `let` with an extension after it, not an operator
+// called `let%`.
 function isBindingOperatorChar(ch: number) {
   switch (ch) {
     case Ch.Dollar:
@@ -158,7 +160,6 @@ function isBindingOperatorChar(ch: number) {
     case Ch.At:
     case Ch.Caret:
     case Ch.Bar:
-    case Ch.Percent:
       return true
     default:
       return false
@@ -276,8 +277,10 @@ export const semicolons = new ExternalTokenizer((input: InputStream) => {
   const closes =
     next == Ch.ParenR ||
     (next == Ch.Bar && input.peek(at + 1) != Ch.BracketR) ||
+    endsWord(input, at, "done") ||
     endsWord(input, at, "end") ||
-    endsWord(input, at, "done")
+    endsWord(input, at, "in") ||
+    endsWord(input, at, "with")
   if (!closes) return
 
   input.advance()
@@ -485,8 +488,13 @@ export const quotes = new ExternalTokenizer((input: InputStream) => {
     return input.acceptToken(CharLiteral)
   }
 
-  if (isIdentifierStart(input.peek(1))) {
-    let at = 1
+  // The quote and the name it marks are two tokens to OCaml, so whitespace may
+  // stand between them and the compiler still reads one type variable. A
+  // character literal is ruled out above, and `' '` is a character rather than
+  // a variable, so nothing is lost by allowing the space.
+  let at = 1
+  while (input.peek(at) == Ch.Space || input.peek(at) == Ch.Tab) at++
+  if (isIdentifierStart(input.peek(at))) {
     while (isIdentifierStart(input.peek(at)) || isDigit(input.peek(at))) at++
     input.advance(at)
     input.acceptToken(TypeVariable)

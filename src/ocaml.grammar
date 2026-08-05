@@ -84,7 +84,7 @@ LetDefinition {
 
 letKeyword { (kw<"let"> ExtensionSuffix? | LetOperator) Attribute* }
 
-andKeyword { kw<"and"> | AndOperator }
+andKeyword { (kw<"and"> | AndOperator) Attribute* }
 
 // `let f x = e` names a function, and `let (a, b) = e` takes a pair apart. The
 // two are told apart by what stands after the name: a parameter can only follow
@@ -101,8 +101,13 @@ TypeDefinition {
 }
 
 typeBinding {
-  TypeParameters? Definition ((Eq | PlusEq | ColonEq) typeBody)? TypeConstraintClause* ItemAttribute*
+  TypeParameters? Definition ((Eq | PlusEq | ColonEq) typeBody)? TypeConstraintClause* ItemAttribute* |
+  TypeExtension
 }
+
+// `type Format.stag += Style of style list` adds a constructor to a type
+// somebody else defined, and names it where a definition would name its own.
+TypeExtension { TypeParameters? typePath PlusEq typeBody ItemAttribute* }
 
 // The right of a type definition names a type, lists the constructors of a sum,
 // lists the fields of a record, or says the definition is open and the
@@ -130,11 +135,11 @@ ConstructorDeclaration {
   )? Attribute*
 }
 
-constructorName { CapitalName | EmptyList | UnitLiteral | "::" | OperatorName }
+constructorName { CapitalName | EmptyList | UnitLiteral | "::" | OperatorName | Boolean }
 
 constructorArguments { RecordDeclaration (!arrow Arrow type)? | type }
 
-constructorSignature { (RecordDeclaration | type) (!arrow Arrow type)? }
+constructorSignature { (TypeVariable+ ".")? (RecordDeclaration | type) (!arrow Arrow type)? }
 
 RecordDeclaration { "{" FieldDeclaration (";" FieldDeclaration)* ";"? "}" }
 
@@ -170,7 +175,7 @@ Include {
 }
 
 External {
-  kw<"external"> (Definition | OperatorName) ":" polyType Eq (!apply String)+ ItemAttribute*
+  kw<"external"> ExtensionSuffix? Attribute* (Definition | OperatorName) ":" polyType Eq (!apply String)+ ItemAttribute*
 }
 
 ValDeclaration {
@@ -223,7 +228,7 @@ moduleApplication {
 
 moduleArgument { "(" moduleExpression ")" | UnitLiteral | Structure }
 
-Structure { kw<"struct"> ExtensionSuffix? item* kw<"end"> }
+Structure { kw<"struct"> ExtensionSuffix? item* kw<"end"> (!attr Attribute)* }
 
 Functor { kw<"functor"> functorParameter+ !arrow Arrow moduleExpression }
 
@@ -249,7 +254,7 @@ FunctorType {
   (kw<"functor">? functorParameter+ | moduleTypeApplication) !arrow Arrow moduleType
 }
 
-Signature { kw<"sig"> ExtensionSuffix? item* kw<"end"> }
+Signature { kw<"sig"> ExtensionSuffix? item* kw<"end"> (!attr Attribute)* }
 
 withConstraint {
   kw<"type"> TypeParameters? typePath (Eq | ColonEq) kw<"private">? type |
@@ -456,6 +461,7 @@ RangePattern { CharLiteral !infix Ellipsis CharLiteral }
 simplePattern {
   Definition |
   OperatorName |
+  SignedLiteral |
   Wildcard |
   literal |
   constructorPath |
@@ -471,6 +477,10 @@ simplePattern {
 
 AttributedPattern { simplePattern !attr Attribute }
 
+// A pattern may hold a negative number, and the sign is part of it rather than
+// an operator applied to it.
+SignedLiteral { Operator (IntegerLiteral | FloatLiteral) }
+
 constructorPath { (CapitalName !deref ".")* CapitalName }
 
 ListPattern { "[" pattern (";" pattern)* ";"? "]" }
@@ -478,7 +488,10 @@ ListPattern { "[" pattern (";" pattern)* ";"? "]" }
 ArrayPattern { "[|" pattern (";" pattern)* ";"? "|]" }
 
 // `{ a; b = p; _ }` matches a record and says nothing about its other fields.
-RecordPattern { "{" fieldPattern (";" fieldPattern)* ";"? "}" }
+// `M.{a; b}` opens a module for the length of the pattern, which is how a
+// record whose fields were defined elsewhere is taken apart without naming the
+// module on every one of them.
+RecordPattern { (CapitalName !deref ".")* "{" fieldPattern (";" fieldPattern)* ";"? "}" }
 
 fieldPattern { FieldPattern | Wildcard }
 
@@ -588,11 +601,23 @@ matchArms { "|"? MatchArm (!clause "|" MatchArm)* }
 
 // `exception e` catches what the scrutinee raised on its way to being one.
 // It stands only here, which is why it is not one of the patterns.
-MatchArm { (pattern | ExceptionPattern) Guard? !arrow Arrow !clause (expression | Refutation) }
+// A handler catches a value or the exception raised on the way to one, and may
+// list several of either. `exception` stands only here, which is why it is not
+// one of the patterns: `let exception E in e` opens a definition with the same
+// word, and a pattern that could hold one would leave the two unreadable.
+MatchArm { armPattern Guard? !arrow Arrow !clause (expression | Refutation) }
+
+armPattern { pattern | ExceptionPattern | ExceptionAlternatives }
+
+ExceptionAlternatives { ExceptionPattern (!clause "|" ExceptionPattern)+ }
 
 Refutation { "." }
 
-ExceptionPattern { kw<"exception"> pattern }
+// What is caught stops short of an alternative, because the bar between two
+// `exception` cases separates them rather than joining what they match. A
+// handler that wants one writes `exception (A | B)`, which is what OCaml asks
+// for too.
+ExceptionPattern { kw<"exception"> patternNoAlternative }
 
 Guard { kw<"when"> expression }
 
@@ -671,7 +696,7 @@ NewExpression { kw<"new"> !prefix classPath }
 // thing there.
 argument { unaryExpression | LabeledArgument | OptionalArgument }
 
-LabeledArgument { "~" Identifier (!deref ":" simpleExpression)? }
+LabeledArgument { "~" (Identifier | Wildcard) (!deref ":" simpleExpression)? }
 
 OptionalArgument { "?" Identifier (!deref ":" simpleExpression)? }
 
@@ -689,7 +714,7 @@ simpleExpression {
 IndexBrackets {
   "(" expression? ")" |
   "[" expression? "]" |
-  "{" expression? "}" |
+  "{" (expression | recordSource kw<"with"> RecordField (";" RecordField)* ";"?)? "}" |
   "[|" expression? "|]"
 }
 
@@ -788,8 +813,15 @@ keywordSegment {
 
 payload {
   item* |
-  ":" (declaration+ | type) |
+  ":" (signatureBody | type) |
   "?" pattern Guard?
+}
+
+// After the colon the payload is a signature or a type, and the word it opens
+// with says which. Only the first item has to be one the parser can recognise
+// on sight; what follows it may be anything.
+signatureBody {
+  (declaration | FloatingAttribute | FloatingExtension | DoubleSemi) item*
 }
 
 // ── Literals ──────────────────────────────────────────────────────────────────
