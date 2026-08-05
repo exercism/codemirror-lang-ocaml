@@ -1,6 +1,6 @@
 {
   "name": "@codincod/codemirror-lang-ocaml",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OCaml language support for the CodeMirror code editor",
   "keywords": [
     "codemirror",
@@ -48,6 +48,6 @@
   "homepage": "https://codincod.com/",
   "repository": {
     "type": "git",
-    "url": "git+https://codeberg.org/reeven/codemirror-lang-ocaml.git"
+    "url": "https://codeberg.org/reeven/codemirror-lang-ocaml"
   }
 }
