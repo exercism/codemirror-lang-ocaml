@@ -141,7 +141,7 @@ constructorArguments { RecordDeclaration (!arrow Arrow type)? | type }
 
 constructorSignature { (TypeVariable+ ".")? (RecordDeclaration | type) (!arrow Arrow type)? }
 
-RecordDeclaration { "{" FieldDeclaration (";" FieldDeclaration)* ";"? "}" }
+RecordDeclaration { "{" FieldDeclaration (";" FieldDeclaration)* TrailingSemi? "}" }
 
 FieldDeclaration { kw<"mutable">? Definition ":" polyType Attribute* }
 
@@ -220,7 +220,7 @@ moduleExpression {
 
 // A module in brackets, with the signature it is being narrowed to. `include
 // (struct ... end : S)` is how a file hides half of what it just wrote.
-ParenModule { "(" moduleExpression (":" moduleType)? ")" }
+ParenModule { "(" (ModuleTypeOf | moduleExpression) (":" moduleType)? ")" }
 
 moduleApplication {
   modulePath (!attr Attribute)* (!apply moduleArgument)* (!apply ":" moduleType)?
@@ -395,7 +395,7 @@ ClassTypeName { "#" typePath }
 PackageType { "(" kw<"module"> moduleType ")" }
 
 ObjectType {
-  Lt (objectTypeField (";" objectTypeField)*)? (";"? Ellipsis)? ";"? Gt
+  Lt (objectTypeField (";" objectTypeField)*)? (TrailingSemi? Ellipsis)? TrailingSemi? Gt
 }
 
 objectTypeField { MethodType | type }
@@ -452,7 +452,7 @@ patternNoAs {
   simplePattern
 }
 
-ConstructorPattern { (constructorPath | VariantTag) !apply simplePattern }
+ConstructorPattern { (constructorPath | VariantTag) !apply (ConstructorPattern | simplePattern) }
 
 LazyPattern { kw<"lazy"> !prefix simplePattern }
 
@@ -483,15 +483,15 @@ SignedLiteral { Operator (IntegerLiteral | FloatLiteral) }
 
 constructorPath { (CapitalName !deref ".")* CapitalName }
 
-ListPattern { "[" pattern (";" pattern)* ";"? "]" }
+ListPattern { "[" pattern (";" pattern)* TrailingSemi? "]" }
 
-ArrayPattern { "[|" pattern (";" pattern)* ";"? "|]" }
+ArrayPattern { "[|" pattern (";" pattern)* TrailingSemi? "|]" }
 
 // `{ a; b = p; _ }` matches a record and says nothing about its other fields.
 // `M.{a; b}` opens a module for the length of the pattern, which is how a
 // record whose fields were defined elsewhere is taken apart without naming the
 // module on every one of them.
-RecordPattern { (CapitalName !deref ".")* "{" fieldPattern (";" fieldPattern)* ";"? "}" }
+RecordPattern { (CapitalName !deref ".")* "{" fieldPattern (";" fieldPattern)* TrailingSemi? "}" }
 
 fieldPattern { FieldPattern | Wildcard }
 
@@ -540,9 +540,6 @@ Label { "~"? "?"? Identifier }
 
 expression { SequenceExpression | expressionNoSequence }
 
-// A sequence may end on its separator, which is how `begin f (); g (); end` is
-// written. Spelled as two alternatives rather than one optional tail, so the
-// parser never has to weigh an empty statement against the end of the block.
 // A sequence may end on its separator. Which semicolon is the last one is
 // decided in the tokenizer by what stands after it, because a parser that had
 // to weigh an empty statement against the bar that ends a clause got the bar
@@ -714,7 +711,7 @@ simpleExpression {
 IndexBrackets {
   "(" expression? ")" |
   "[" expression? "]" |
-  "{" (expression | recordSource kw<"with"> RecordField (";" RecordField)* ";"?)? "}" |
+  "{" (expression | recordSource kw<"with"> RecordField (";" RecordField)* TrailingSemi?)? "}" |
   "[|" expression? "|]"
 }
 
@@ -749,15 +746,15 @@ operatorSymbol {
   kw<"lsr"> | kw<"asr"> | kw<"or">
 }
 
-ListExpression { "[" expressionNoSequence (";" expressionNoSequence)* ";"? "]" }
+ListExpression { "[" expressionNoSequence (";" expressionNoSequence)* TrailingSemi? "]" }
 
-ArrayExpression { "[|" expressionNoSequence (";" expressionNoSequence)* ";"? "|]" }
+ArrayExpression { "[|" expressionNoSequence (";" expressionNoSequence)* TrailingSemi? "|]" }
 
 // `{ e with a = 1 }` copies a record and changes what it names. Without the
 // `with` it builds one outright, and a field with no value takes the variable
 // spelled the same way.
 RecordExpression {
-  "{" (recordSource kw<"with">)? RecordField (";" RecordField)* ";"? "}"
+  "{" (recordSource kw<"with">)? RecordField (";" RecordField)* TrailingSemi? "}"
 }
 
 // What a copy is made from is spelled like a field path, so one rule reads
@@ -766,7 +763,7 @@ recordSource { fieldPath | ParenExpression | BeginExpression }
 
 RecordField { fieldPath TypeConstraint? CoercionConstraint? (Eq expressionNoSequence)? }
 
-ObjectCopy { "{<" (RecordField (";" RecordField)* ";"?)? ">}" }
+ObjectCopy { "{<" (RecordField (";" RecordField)* TrailingSemi?)? ">}" }
 
 ParenExpression { "(" expression (":" polyType)? (":>" type)? ")" }
 
@@ -790,10 +787,12 @@ Extension { "[%" AttributeName payload "]" }
 FloatingExtension { "[%%" AttributeName payload "]" }
 
 // An attribute is named after whoever reads it, and a preprocessor is free to
-// pick a word the language reserved. `[@@bs.val]` and `[@@js.new]` are both
-// written that way, so a segment after the first may be a keyword; the first
-// may not, or the payload of `[@a let x = 1]` would have nowhere to begin.
-AttributeName { attributeSegment (!deref "." (attributeSegment | keywordSegment))* }
+// pick a word the language reserved. `[%%if]`, `[@@bs.val]` and `[@@js.new]`
+// are all written that way. The name stands before the payload, so a reserved
+// word in the first segment is the name and can be nothing else.
+AttributeName {
+  (attributeSegment | keywordSegment) (!deref "." (attributeSegment | keywordSegment))*
+}
 
 attributeSegment { Identifier | CapitalName | Boolean }
 
@@ -920,7 +919,8 @@ kw<word> { @specialize[@name={word}]<identifier, word> }
   // number. The hexadecimal form spells its exponent with `p`, because `e` is
   // already a digit there.
   FloatLiteral {
-    "0" $[xX] $[0-9a-fA-F_]+ ("." $[0-9a-fA-F_]*)? ($[pP] $[+\-]? $[0-9] $[0-9_]*)? |
+    "0" $[xX] $[0-9a-fA-F_]+ ("." $[0-9a-fA-F_]* ($[pP] $[+\-]? $[0-9] $[0-9_]*)? |
+                                 $[pP] $[+\-]? $[0-9] $[0-9_]*) |
     $[0-9] $[0-9_]* "." $[0-9_]* ($[eE] $[+\-]? $[0-9] $[0-9_]*)? |
     $[0-9] $[0-9_]* $[eE] $[+\-]? $[0-9] $[0-9_]*
   }

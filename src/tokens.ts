@@ -256,9 +256,31 @@ export const directives = new ExternalTokenizer((input: InputStream) => {
 /// see that the statement after it is missing until it has read the token that
 /// closes the block.
 ///
-/// Only the closers a sequence can stand in front of count. A list and a record
-/// separate their items with the same character and are read by rules that
-/// already expect a trailing one, so `[a; b; ]` is left alone.
+/// Every closer a sequence can stand in front of counts, including the ones a
+/// list and a record close with, because `M.{a = 1; }` reaches its brace
+/// through the rule that reads an index rather than the one that reads a
+/// record. So does every word that cannot open an expression: what follows a
+/// dangling separator at the end of a module is the next definition.
+///
+/// `mutable`, `private` and `virtual` are missing from that list on purpose.
+/// They open the field a record separates from the last one with the very same
+/// character.
+const closingWords = [
+  "and",
+  "constraint",
+  "done",
+  "end",
+  "exception",
+  "external",
+  "in",
+  "inherit",
+  "initializer",
+  "method",
+  "type",
+  "val",
+  "with"
+]
+
 export const semicolons = new ExternalTokenizer((input: InputStream) => {
   if (input.next != Ch.Semicolon || input.peek(1) == Ch.Semicolon) return
 
@@ -276,11 +298,13 @@ export const semicolons = new ExternalTokenizer((input: InputStream) => {
   const next = input.peek(at)
   const closes =
     next == Ch.ParenR ||
-    (next == Ch.Bar && input.peek(at + 1) != Ch.BracketR) ||
-    endsWord(input, at, "done") ||
-    endsWord(input, at, "end") ||
-    endsWord(input, at, "in") ||
-    endsWord(input, at, "with")
+    next == Ch.BracketR ||
+    next == Ch.BraceR ||
+    next == Ch.Bar ||
+    next == Ch.Gt ||
+    next == Ch.Semicolon ||
+    next == Ch.EOF ||
+    closingWords.some(word => endsWord(input, at, word))
   if (!closes) return
 
   input.advance()
