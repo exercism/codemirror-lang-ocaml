@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2 (2026-08-15)
+
+Four things published OCaml writes that the grammar did not read, all found by
+running `ocamlc -stop-after parsing` over the same files and keeping only the
+disagreements.
+
+An attribute may stand on either side of a record field's semicolon, which is
+how every ppx-derived binding is written. `new` names a class and is a value, so
+what follows it are that class's arguments. An operator may open with a hash,
+which is where js_of_ocaml's `o##m` and `o##.f` come from. And an object type
+may end `; ..`, or lend its methods from another object type named in place of
+a field.
+
 ## 0.1.1 (2026-08-06)
 
 The repository link, which npm renders as a link and a browser cannot follow

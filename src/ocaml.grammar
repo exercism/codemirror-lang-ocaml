@@ -141,7 +141,13 @@ constructorArguments { RecordDeclaration (!arrow Arrow type)? | type }
 
 constructorSignature { (TypeVariable+ ".")? (RecordDeclaration | type) (!arrow Arrow type)? }
 
-RecordDeclaration { "{" FieldDeclaration (";" FieldDeclaration)* TrailingSemi? "}" }
+// An attribute may stand on either side of the semicolon, and both belong to
+// the field in front of it. `a : int; [@default None]` is how ppx_deriving and
+// its neighbours are written wherever the field types line up in a column,
+// which is most of the generated bindings there are.
+RecordDeclaration {
+  "{" FieldDeclaration (";" Attribute* FieldDeclaration)* TrailingSemi? "}"
+}
 
 FieldDeclaration { kw<"mutable">? Definition ":" polyType Attribute* }
 
@@ -402,15 +408,26 @@ ClassTypeName { "#" typePath }
 PackageType { "(" kw<"module"> moduleType ")" }
 
 ObjectType {
-  Lt (objectTypeField (";" objectTypeField)*)? (TrailingSemi? Ellipsis)? TrailingSemi? Gt
+  Lt (
+    objectTypeField (";" objectTypeField)* (";" Ellipsis)? TrailingSemi? |
+    Ellipsis
+  )? Gt
 }
 
 // A field of an object type is a method and its type. Written the same way as
 // a labelled argument, and read as a method here, because an object has no
 // arguments to label.
-objectTypeField { MethodType }
+//
+// A field may also be another object type, which lends this one every method
+// that one has. It is written as the type alone, and only ever as a name or an
+// object, because what it lends has to be an object to begin with. Reading a
+// whole type there would take `m : int -> int` for a labelled function rather
+// than a method, which is the shape most of these fields have.
+objectTypeField { MethodType | InheritedType }
 
-MethodType { Definition ":" polyType Attribute* }
+InheritedType { appliedType ~objectField }
+
+MethodType { Definition ~objectField ":" polyType Attribute* }
 
 // A variant type is closed, or open at one end, or open with a list of what it
 // must be able to hold.
@@ -695,7 +712,6 @@ applyExpression {
   ApplyExpression |
   AssertExpression |
   LazyExpression |
-  NewExpression |
   unaryExpression
 }
 
@@ -711,6 +727,9 @@ AssertExpression { kw<"assert"> !prefix argument }
 
 LazyExpression { kw<"lazy"> !prefix argument }
 
+// `new` names a class and is a value on its own, so what follows it are the
+// arguments of the class rather than a second expression: `new button "exit"`
+// builds one button.
 NewExpression { kw<"new"> !prefix classPath }
 
 // An argument is a value, or a value handed over under a name. `~x` on its own
@@ -725,7 +744,8 @@ OptionalArgument { "?" Identifier (!deref ":" unaryExpression)? }
 simpleExpression {
   atom (
     !deref "." (Identifier | capital | OperatorName | IndexBrackets) |
-    !deref "#" (Identifier | "#" typePath) |
+    !deref "#" Identifier |
+    !deref HashOperator (Identifier | capital) |
     !attr Attribute
   )*
 }
@@ -743,6 +763,7 @@ IndexBrackets {
 atom {
   literal |
   Identifier |
+  NewExpression |
   capital |
   VariantTag |
   OperatorName |
@@ -920,6 +941,10 @@ kw<word> { @specialize[@name={word}]<identifier, word> }
 @external tokens operators from "./tokens" {
   Operator,
   PrefixOperator
+}
+
+@external tokens hashOperators from "./tokens" {
+  HashOperator
 }
 
 @external tokens quotes from "./tokens" {

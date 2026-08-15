@@ -52,6 +52,13 @@ package tags **97.76%** in 15 colours, with 37.22% in the busiest. Over the same
 Over the OCaml compiler and standard library, Jane Street's `core` and the dune
 build system, 2996 files and 17.98 MiB, **99.00%** parse with no error node.
 
+Over 20000 files of published OCaml, 144 MiB out of a thousand repositories,
+**98.49%**. The denominator there is the compiler's: `ocamlc -stop-after
+parsing` turns down 1137 of those files, most of them HOL Light and camlp4
+writing terms between backticks, which is a preprocessor's syntax rather than
+the language's. Of the 18863 files it does parse, 285 still hold an error node,
+and every one of those is a thing to fix.
+
 Four things took most of the work.
 
 * **A comment holds a language.** `(* (* *) *)` nests, so the depth has to be
@@ -127,9 +134,15 @@ Smaller things worth naming.
 ## Measuring it yourself
 
 ```bash
-npm run corpus -- path/to/ocaml/files
+npm run measure -- path/to/ocaml/files
+npm run gaps -- path/to/ocaml/files
 ```
 
 No corpus ships with the package, because none of that code is ours to
 redistribute. Point it at your own; it counts files with no error node and
 groups them by directory, so a project that drags the total down names itself.
+
+Run the compiler over the same directory before believing the number.
+`ocamlc -stop-after parsing` is the honest denominator: a file it turns down is
+a file this grammar cannot be charged for, and a directory of OCaml gathered by
+extension holds more of those than anybody expects.

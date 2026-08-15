@@ -13,6 +13,7 @@ import {
   ExtensionSuffix,
   Operator,
   PrefixOperator,
+  HashOperator,
   CharLiteral,
   TypeVariable,
   StringStart,
@@ -482,6 +483,25 @@ function prefixOperator(text: string) {
   if (text == "!=") return false
   if (text[0] == "!") return true
   return (text[0] == "~" || text[0] == "?") && text.length > 1
+}
+
+/// An operator may open with a hash, which is the one operator character the
+/// run below will not take: a lone `#` calls a method and the grammar has a
+/// rule waiting for it. A hash with anything after it is somebody's function,
+/// and js_of_ocaml is where most of them come from: `o##m` calls a method on a
+/// JavaScript object and `o##.f` reads one of its fields.
+export const hashOperators = new ExternalTokenizer((input: InputStream) => {
+  if (input.next != Ch.Hash) return
+  if (!isHashOperatorChar(input.peek(1))) return
+
+  let length = 1
+  while (isHashOperatorChar(input.peek(length))) length++
+  input.advance(length)
+  input.acceptToken(HashOperator)
+})
+
+function isHashOperatorChar(ch: number) {
+  return ch == Ch.Hash || isOperatorChar(ch)
 }
 
 export const operators = new ExternalTokenizer((input: InputStream) => {
