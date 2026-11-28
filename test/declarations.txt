@@ -15,7 +15,7 @@ and odd n = n <> 0 && even (n - 1)
 
 ==>
 
-File(LetDefinition(let,rec,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Eq,IntegerLiteral,Operator,ApplyExpression(Identifier,ParenExpression("(",Identifier,Operator,IntegerLiteral,")")),and,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Operator,IntegerLiteral,Operator,ApplyExpression(Identifier,ParenExpression("(",Identifier,Operator,IntegerLiteral,")"))))
+File(LetDefinition(let,rec,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Eq,IntegerLiteral,Operator,ApplyExpression(Callee(Identifier),ParenExpression("(",Identifier,Operator,IntegerLiteral,")")),and,FunctionBinding(Definition,Parameter(Definition)),Eq,Identifier,Operator,IntegerLiteral,Operator,ApplyExpression(Callee(Identifier),ParenExpression("(",Identifier,Operator,IntegerLiteral,")"))))
 
 # Labelled and optional parameters
 

@@ -721,7 +721,11 @@ unaryExpression { UnaryExpression | simpleExpression }
 
 UnaryExpression { (PrefixOperator | Bang) !prefix unaryExpression }
 
-ApplyExpression { unaryExpression (!apply argument)+ (!attr Attribute)* }
+// The function an application calls sits in a node of its own, so a theme can
+// colour `f` in `f x` as a call and leave `x` alone.
+ApplyExpression { Callee (!apply argument)+ (!attr Attribute)* }
+
+Callee { unaryExpression !apply }
 
 AssertExpression { kw<"assert"> !prefix argument }
 

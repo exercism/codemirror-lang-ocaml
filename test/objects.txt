@@ -52,7 +52,7 @@ let unpacked = let module M = (val packed : Show) in M.show 1
 
 ==>
 
-File(ModuleTypeDefinition(module,type,ModuleName(CapitalName),Eq,Signature(sig,ValDeclaration(val,Definition,":",FunctionType(TypeName,Arrow,TypeName)),end)),LetDefinition(let,Definition,Eq,PackModule("(",module,ModulePath(CapitalName),":",ModulePath(CapitalName),")")),LetDefinition(let,Definition,Eq,LetModuleExpression(let,module,ModuleName(CapitalName),Eq,UnpackModule("(",val,Identifier,":",ModulePath(CapitalName),")"),in,ApplyExpression(ModuleSegment,".",Identifier,IntegerLiteral))))
+File(ModuleTypeDefinition(module,type,ModuleName(CapitalName),Eq,Signature(sig,ValDeclaration(val,Definition,":",FunctionType(TypeName,Arrow,TypeName)),end)),LetDefinition(let,Definition,Eq,PackModule("(",module,ModulePath(CapitalName),":",ModulePath(CapitalName),")")),LetDefinition(let,Definition,Eq,LetModuleExpression(let,module,ModuleName(CapitalName),Eq,UnpackModule("(",val,Identifier,":",ModulePath(CapitalName),")"),in,ApplyExpression(Callee(ModuleSegment,".",Identifier),IntegerLiteral))))
 
 # A module opened for the length of an expression, and of a pattern
 
@@ -76,7 +76,7 @@ type t = int [@@deriving sexp, compare]
 
 ==>
 
-File(LetExpression(let,ExtensionSuffix,Definition,Eq,ApplyExpression(Identifier,UnitLiteral("(",")")),in,ApplyExpression(Identifier,Identifier)),LetDefinition(let,Definition,Eq,Extension("[%",AttributeName(Identifier),":",TypeName,TypeName,"]")),TypeDefinition(type,Definition,Eq,TypeName,ItemAttribute("[@@",AttributeName(Identifier),TupleExpression(Identifier,",",Identifier),"]")))
+File(LetExpression(let,ExtensionSuffix,Definition,Eq,ApplyExpression(Callee(Identifier),UnitLiteral("(",")")),in,ApplyExpression(Callee(Identifier),Identifier)),LetDefinition(let,Definition,Eq,Extension("[%",AttributeName(Identifier),":",TypeName,TypeName,"]")),TypeDefinition(type,Definition,Eq,TypeName,ItemAttribute("[@@",AttributeName(Identifier),TupleExpression(Identifier,",",Identifier),"]")))
 
 # An operator standing where the language reserved a word
 

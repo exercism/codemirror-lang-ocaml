@@ -20,7 +20,7 @@ let head_opt l =
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,ApplyExpression(ModuleSegment,".",Identifier,Identifier),with,"|",MatchArm(Definition,Arrow,ApplyExpression(CapitalName,Identifier)),"|",MatchArm(ExceptionPattern(exception,ConstructorPattern(CapitalName,Wildcard)),Arrow,CapitalName))))
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,ApplyExpression(Callee(ModuleSegment,".",Identifier),Identifier),with,"|",MatchArm(Definition,Arrow,ApplyExpression(Callee(CapitalName),Identifier)),"|",MatchArm(ExceptionPattern(exception,ConstructorPattern(CapitalName,Wildcard)),Arrow,CapitalName))))
 
 # A sequence that ends on its separator
 
@@ -30,7 +30,7 @@ let report () =
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(Definition,Parameter(UnitLiteral("(",")"))),Eq,SequenceExpression(ApplyExpression(Identifier,String(StringStart,StringContent,StringEnd)),";",ApplyExpression(Identifier,String(StringStart,StringContent,StringEnd)),TrailingSemi)))
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(UnitLiteral("(",")"))),Eq,SequenceExpression(ApplyExpression(Callee(Identifier),String(StringStart,StringContent,StringEnd)),";",ApplyExpression(Callee(Identifier),String(StringStart,StringContent,StringEnd)),TrailingSemi)))
 
 # A sequence in front of the bar that ends a clause
 
@@ -41,7 +41,7 @@ let run x =
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,Identifier,with,"|",MatchArm(CapitalName,Arrow,SequenceExpression(ApplyExpression(Identifier,UnitLiteral("(",")")),";",ApplyExpression(Identifier,UnitLiteral("(",")")))),"|",MatchArm(CapitalName,Arrow,ApplyExpression(Identifier,UnitLiteral("(",")"))))))
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,MatchExpression(match,Identifier,with,"|",MatchArm(CapitalName,Arrow,SequenceExpression(ApplyExpression(Callee(Identifier),UnitLiteral("(",")")),";",ApplyExpression(Callee(Identifier),UnitLiteral("(",")")))),"|",MatchArm(CapitalName,Arrow,ApplyExpression(Callee(Identifier),UnitLiteral("(",")"))))))
 
 # Conditionals and loops
 
@@ -54,7 +54,7 @@ let count n =
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,IfExpression(if,Identifier,Gt,IntegerLiteral,then,CapitalName,else,CapitalName)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,ForExpression(for,Definition,Eq,IntegerLiteral,to,Identifier,Operator,IntegerLiteral,do,ApplyExpression(Identifier,Identifier),done)))
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,IfExpression(if,Identifier,Gt,IntegerLiteral,then,CapitalName,else,CapitalName)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,ForExpression(for,Definition,Eq,IntegerLiteral,to,Identifier,Operator,IntegerLiteral,do,ApplyExpression(Callee(Identifier),Identifier),done)))
 
 # Local bindings and a local open
 
@@ -65,7 +65,7 @@ let area r =
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,LetExpression(let,Definition,Eq,FloatLiteral,Operator,ApplyExpression(Identifier,FloatLiteral),in,LetOpenExpression(let,open,ModulePath(CapitalName),in,Identifier,Star,Identifier,Star,Identifier))))
+File(LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,LetExpression(let,Definition,Eq,FloatLiteral,Operator,ApplyExpression(Callee(Identifier),FloatLiteral),in,LetOpenExpression(let,open,ModulePath(CapitalName),in,Identifier,Star,Identifier,Star,Identifier))))
 
 # Records, lists and arrays
 
@@ -91,7 +91,7 @@ let sorted l = List.sort ~compare:Int.compare l
 
 ==>
 
-File(LetDefinition(let,Definition,Eq,FunctionExpression(function,MatchArm(Boolean,Arrow,Boolean),"|",MatchArm(Boolean,Arrow,Boolean))),LetDefinition(let,Definition,Eq,FunExpression(fun,Parameter(UnitLiteral("(",")")),ReturnType(":",TypeName),Arrow,IntegerLiteral)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,ApplyExpression(ModuleSegment,".",Identifier,LabeledArgument("~",Identifier,":",ModuleSegment,".",Identifier),Identifier)))
+File(LetDefinition(let,Definition,Eq,FunctionExpression(function,MatchArm(Boolean,Arrow,Boolean),"|",MatchArm(Boolean,Arrow,Boolean))),LetDefinition(let,Definition,Eq,FunExpression(fun,Parameter(UnitLiteral("(",")")),ReturnType(":",TypeName),Arrow,IntegerLiteral)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition)),Eq,ApplyExpression(Callee(ModuleSegment,".",Identifier),LabeledArgument("~",Identifier,":",ModuleSegment,".",Identifier),Identifier)))
 
 # Operators the language never declared
 
@@ -101,7 +101,7 @@ let chained = read () >>= fun line -> print_endline line
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(OperatorName("(",Operator,")"),Parameter(Definition),Parameter(Definition)),Eq,ApplyExpression(Identifier,Identifier)),LetDefinition(let,Definition,Eq,ApplyExpression(Identifier,UnitLiteral("(",")")),Operator,FunExpression(fun,Parameter(Definition),Arrow,ApplyExpression(Identifier,Identifier))))
+File(LetDefinition(let,FunctionBinding(OperatorName("(",Operator,")"),Parameter(Definition),Parameter(Definition)),Eq,ApplyExpression(Callee(Identifier),Identifier)),LetDefinition(let,Definition,Eq,ApplyExpression(Callee(Identifier),UnitLiteral("(",")")),Operator,FunExpression(fun,Parameter(Definition),Arrow,ApplyExpression(Callee(Identifier),Identifier))))
 
 # Strings, characters and a quoted string
 
@@ -137,7 +137,7 @@ let sum a b =
 
 ==>
 
-File(LetDefinition(let,FunctionBinding(OperatorName("(",LetOperator,")"),Parameter(Definition),Parameter(Definition)),Eq,ApplyExpression(ModuleSegment,".",Identifier,Identifier,Identifier)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition),Parameter(Definition)),Eq,LetExpression(LetOperator,Definition,Eq,Identifier,in,LetExpression(LetOperator,Definition,Eq,Identifier,in,ApplyExpression(CapitalName,ParenExpression("(",Identifier,Operator,Identifier,")"))))))
+File(LetDefinition(let,FunctionBinding(OperatorName("(",LetOperator,")"),Parameter(Definition),Parameter(Definition)),Eq,ApplyExpression(Callee(ModuleSegment,".",Identifier),Identifier,Identifier)),LetDefinition(let,FunctionBinding(Definition,Parameter(Definition),Parameter(Definition)),Eq,LetExpression(LetOperator,Definition,Eq,Identifier,in,LetExpression(LetOperator,Definition,Eq,Identifier,in,ApplyExpression(Callee(CapitalName),ParenExpression("(",Identifier,Operator,Identifier,")"))))))
 
 # Attributes and extensions
 
