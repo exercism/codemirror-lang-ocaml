@@ -11,6 +11,9 @@ import {
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
 import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {EditorState} from "@codemirror/state"
+import {SyntaxNode} from "@lezer/common"
+import {localCompletionSource, outsideLiterals, snippets} from "./complete.js"
 
 const bracketed =
   "ParenExpression ParenPattern ParenType TypeArguments UnpackModule " +
@@ -34,6 +37,24 @@ function wordDelimitedIndent(closing: string) {
     const space = after.match(/^\s*/)![0].length
     const closes = after.slice(space, space + closing.length) == closing
     return context.lineIndent(context.node.from) + (closes ? 0 : context.unit)
+  }
+}
+
+/// A definition that runs over several lines folds from the end of its first
+/// line, so `let f x =` stays visible and the body hides.
+function foldFromHeader(node: SyntaxNode, state: EditorState) {
+  const line = state.doc.lineAt(node.from)
+  return node.to > line.to ? {from: line.to, to: node.to} : null
+}
+
+/// `begin ... end` folds between its two words, and a loop between its `do`
+/// and its `done`.
+function foldBetween(open: string, close: string) {
+  return (node: SyntaxNode, state: EditorState) => {
+    const first = node.getChild(open), last = node.getChild(close)
+    if (!first || !last) return null
+    return state.doc.lineAt(first.to).number < state.doc.lineAt(last.from).number
+      ? {from: first.to, to: last.from} : null
   }
 }
 
@@ -62,7 +83,10 @@ export const ocamlLanguage = LRLanguage.define({
           from: node.from + (node.firstChild ? node.firstChild.to - node.from : 0),
           to: node.to - 3
         }),
-        "Comment DocComment": node => ({from: node.from + 2, to: node.to - 2})
+        "Comment DocComment": node => ({from: node.from + 2, to: node.to - 2}),
+        "LetDefinition TypeDefinition ExceptionDefinition": foldFromHeader,
+        BeginExpression: foldBetween("begin", "end"),
+        "WhileExpression ForExpression": foldBetween("do", "done")
       }),
       styleTags({
         "open include module": t.moduleKeyword,
@@ -114,6 +138,7 @@ export const ocamlLanguage = LRLanguage.define({
         Definition: t.definition(t.variableName),
         Identifier: t.variableName,
         OperatorName: t.function(t.variableName),
+        "Callee/Identifier": t.function(t.variableName),
         Operator: t.operator,
         PrefixOperator: t.operator,
         "mod land lor lxor lsl lsr asr or": t.operator,
@@ -196,20 +221,23 @@ const constructors = [
 
 /// Autocompletion for OCaml's keywords and the parts of the standard library
 /// that are reached for often enough to be worth proposing.
-export const ocamlCompletion: CompletionSource = completeFromList([
+/// It also offers the snippets, and nothing inside strings and comments.
+export const ocamlCompletion: CompletionSource = outsideLiterals(completeFromList([
+  ...snippets,
   ...constructors,
   ...functions,
   ...keywords,
   ...modules,
   ...types
-])
+]))
 
-/// OCaml language support, with completion for keywords and the standard
-/// library.
+/// OCaml language support, with completion for keywords, snippets, the
+/// standard library and the names declared in the file.
 export function ocaml() {
   return new LanguageSupport(ocamlLanguage, [
-    ocamlLanguage.data.of({autocomplete: ocamlCompletion})
+    ocamlLanguage.data.of({autocomplete: ocamlCompletion}),
+    ocamlLanguage.data.of({autocomplete: localCompletionSource})
   ])
 }
 
-export {parser}
+export {parser, localCompletionSource, snippets}

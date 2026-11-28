@@ -267,8 +267,34 @@ test("every highlight selector names a node the parser builds", () => {
   assert.deepEqual([...unknown], [], "styleTags names nodes the grammar never builds")
 })
 
-test("completion proposes the standard library", () => {
+test("completion proposes the standard library and the names in the file", () => {
   const state = EditorState.create({doc: "", extensions: [ocaml()]})
   const sources = state.languageDataAt<unknown>("autocomplete", 0)
-  assert.equal(sources.length, 1, "the language should carry one completion source")
+  assert.equal(sources.length, 2, "the language should carry two completion sources")
+})
+
+test("the function an application calls is highlighted as a call", () => {
+  assertTagged("let x = f y", "f", "functionCall")
+  assertTagged("let x = f y", "y", "variableName")
+  assertTagged("let x = List.map f xs", "map", "functionCall")
+  assertTagged("let x = List.map f xs", "f", "variableName")
+})
+
+/// The text a fold that starts on `line` would hide.
+function foldedText(source: string, line: number) {
+  const state = EditorState.create({doc: source, extensions: [ocaml()]})
+  const l = state.doc.line(line)
+  const range = foldable(state, l.from, l.to)
+  return range ? source.slice(range.from, range.to) : null
+}
+
+test("a definition folds from its first line", () => {
+  assert.equal(foldedText("let f x =\n  x + 1\nlet y = 2", 1), "\n  x + 1")
+  assert.equal(foldedText("type t =\n  | A\n  | B", 1), "\n  | A\n  | B")
+  assert.equal(foldedText("let y = 2", 1), null)
+})
+
+test("a loop folds between do and done, and begin between begin and end", () => {
+  assert.equal(foldedText("let () =\n  for i = 1 to 3 do\n    f i\n  done", 2), "\n    f i\n  ")
+  assert.equal(foldedText("let () =\n  begin\n    f ()\n  end", 2), "\n    f ()\n  ")
 })
