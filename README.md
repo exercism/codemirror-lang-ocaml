@@ -22,6 +22,12 @@ The fork adds four things:
 - A definition that runs over several lines folds from the end of its first
   line, and loops and `begin ... end` fold between their keywords.
 
+## Install
+
+```
+npm install @exercism/codemirror-lang-ocaml
+```
+
 The rest of this README is upstream's.
 
 This package implements [OCaml](https://ocaml.org/) language support for the
@@ -155,18 +161,10 @@ Smaller things worth naming.
   Both parse. OCaml binds `as` loosest and `|` looser than `,`; this grammar
   binds the tuple loosest, which changes how the pattern nests and nothing else.
 
-## Measuring it yourself
+## Building and testing
 
-```bash
-npm run measure -- path/to/ocaml/files
-npm run gaps -- path/to/ocaml/files
 ```
-
-No corpus ships with the package, because none of that code is ours to
-redistribute. Point it at your own; it counts files with no error node and
-groups them by directory, so a project that drags the total down names itself.
-
-Run the compiler over the same directory before believing the number.
-`ocamlc -stop-after parsing` is the honest denominator: a file it turns down is
-a file this grammar cannot be charged for, and a directory of OCaml gathered by
-extension holds more of those than anybody expects.
+npm install   # installs the dependencies and builds the package into dist/
+npm run build # generates the parser and builds the package again
+npm test      # builds, then runs the tests
+```
