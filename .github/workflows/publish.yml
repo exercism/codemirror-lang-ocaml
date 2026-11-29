@@ -6,29 +6,8 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-          cache: npm
-      - name: Check the tag matches the package version
-        run: |
-          version="v$(node -p 'require("./package.json").version')"
-          if [ "$GITHUB_REF_NAME" != "$version" ]; then
-            echo "The tag $GITHUB_REF_NAME does not match the package version $version."
-            exit 1
-          fi
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: node --test "test/*.test.ts"
-      # The steps above have built dist/, so skip prepare instead of building again.
-      - run: npm publish --access public --ignore-scripts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    uses: exercism/github-actions/.github/workflows/npm-publish.yml@24eaffc2219bda03ef96c9953daa56975a1cc353

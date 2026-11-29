@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-ocaml",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "OCaml language support for the CodeMirror code editor",
   "keywords": [
     "codemirror",
@@ -46,7 +46,7 @@
   "homepage": "https://github.com/exercism/codemirror-lang-ocaml",
   "repository": {
     "type": "git",
-    "url": "https://github.com/exercism/codemirror-lang-ocaml"
+    "url": "git+https://github.com/exercism/codemirror-lang-ocaml.git"
   },
   "bugs": {
     "url": "https://github.com/exercism/codemirror-lang-ocaml/issues"
