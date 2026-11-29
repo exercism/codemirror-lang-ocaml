@@ -3,13 +3,12 @@
 This is Exercism's fork of
 [@codincod/codemirror-lang-ocaml](https://codeberg.org/reeven/codemirror-lang-ocaml),
 written by CodinCod. Exercism uses it in the OCaml editor on
-[exercism.org](https://exercism.org). Our changes live on the `exercism` branch,
-and `master` follows upstream.
+[exercism.org](https://exercism.org). Our changes are on the `main` branch.
 
 The fork adds four things:
 
-- The function an application calls sits in a `Callee` node, so `f` in `f x`
-  and `map` in `List.map f xs` are highlighted as function calls.
+- The parser puts the function being called into a `Callee` node, so `f` in
+  `f x` and `map` in `List.map f xs` are highlighted as function calls.
 - Completion offers the names declared in the file that are in scope at the
   cursor. That covers top-level values and functions, types, constructors,
   record fields, exceptions, modules and `val` declarations, and also
