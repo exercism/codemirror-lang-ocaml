@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+This is Exercism's first release of the package, published as
+`@exercism/codemirror-lang-ocaml`. It adds a `Callee` node for the function an
+application calls, completion of the names in scope, snippets, and folding for
+definitions that span several lines.
+
 ## 0.1.2 (2026-08-15)
 
 Four things published OCaml writes that the grammar did not read, all found by
