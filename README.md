@@ -1,50 +1,23 @@
 # @exercism/codemirror-lang-ocaml
 
-This is Exercism's fork of
-[@codincod/codemirror-lang-ocaml](https://codeberg.org/reeven/codemirror-lang-ocaml),
-written by CodinCod. Exercism uses it in the OCaml editor on
-[exercism.org](https://exercism.org). Our changes are on the `main` branch.
-
-The fork adds four things:
-
-- The parser puts the function being called into a `Callee` node, so `f` in
-  `f x` and `map` in `List.map f xs` are highlighted as function calls.
-- Completion offers the names declared in the file that are in scope at the
-  cursor. That covers top-level values and functions, types, constructors,
-  record fields, exceptions, modules and `val` declarations, and also
-  parameters, the names bound by `let ... in`, and the variables bound by match
-  arms, `fun` and `for` loops. Inside a `module ... = struct ... end`, it offers
-  that module's own definitions too.
-- Completion offers snippets for `let`, `let rec`, `let ... in`, `match`,
-  `function`, `fun`, `if`, `try`, `for`, `while`, variant and record types,
-  modules, module types, exceptions and `List.fold_left`. It offers nothing
-  inside strings and comments.
-- A definition that runs over several lines folds from the end of its first
-  line, and loops and `begin ... end` fold between their keywords.
-
-## Install
-
-```
-npm install @exercism/codemirror-lang-ocaml
-```
-
-The rest of this README is upstream's.
-
 This package implements [OCaml](https://ocaml.org/) language support for the
 [CodeMirror](https://codemirror.net/) code editor: a
 [Lezer](https://lezer.codemirror.net/) grammar, highlighting, indentation,
-folding and completion for the standard library.
+folding and completion for the standard library. Exercism uses it in the
+OCaml editor on [exercism.org](https://exercism.org).
 
 The grammar is written from scratch. OCaml has never had a Lezer grammar, and
 what a CodeMirror 6 editor could reach for until now was the `mllike` stream
 mode in `@codemirror/legacy-modes`, which reads one keyword list for OCaml,
 F# and Standard ML and has no idea where a definition ends.
 
-Written in part for [CodinCod](https://codincod.com/), a competitive coding
-platform, where it colours the editor people solve puzzles in.
+This code is released under an [MIT license](LICENSE).
 
-This code is released under an
-[MIT license](https://codeberg.org/reeven/codemirror-lang-ocaml/src/branch/master/LICENSE).
+## Install
+
+```
+npm install @exercism/codemirror-lang-ocaml
+```
 
 ## Usage
 
@@ -70,6 +43,25 @@ let () =
   extensions: [basicSetup, ocaml()]
 })
 ```
+
+## Completion
+
+As well as the standard library, completion offers the names declared in the
+file that are in scope at the cursor. That covers top-level values and functions,
+types, constructors, record fields, exceptions, modules and `val`
+declarations, and also parameters, the names bound by `let ... in`, and the
+variables bound by match arms, `fun` and `for` loops. Inside a
+`module ... = struct ... end`, it offers that module's own definitions too.
+
+Completion also offers snippets for `let`, `let rec`, `let ... in`, `match`,
+`function`, `fun`, `if`, `try`, `for`, `while`, variant and record types,
+modules, module types, exceptions and `List.fold_left`. It offers nothing
+inside strings and comments.
+
+## Folding
+
+A definition that runs over several lines folds from the end of its first
+line, and loops and `begin ... end` fold between their keywords.
 
 ## What it reads
 
@@ -121,6 +113,9 @@ Four things took most of the work.
 
 Smaller things worth naming.
 
+* **The function being called has its own node.** The parser puts it into a
+  `Callee` node, so `f` in `f x` and `map` in `List.map f xs` are highlighted
+  as function calls.
 * **Operators are not declared.** `>>=`, `|>` and `+.` are ordinary names in
   OCaml and a library may write its own, so they are classified by their first
   character rather than listed. A leading `!`, `~` or `?` binds tighter than
@@ -168,3 +163,8 @@ npm install   # installs the dependencies and builds the package into dist/
 npm run build # regenerates the parser, then rebuilds the package
 npm test      # builds the package, then runs the tests
 ```
+
+## Contributing
+
+Please read about how to [contribute to Exercism](https://exercism.org/docs/building).
+Be sure to read the Exercism [Code of Conduct](https://exercism.org/docs/using/legal/code-of-conduct).
