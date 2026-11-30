@@ -10,10 +10,11 @@ import {
   indentNodeProp
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
-import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {CompletionSource} from "@codemirror/autocomplete"
 import {EditorState} from "@codemirror/state"
 import {SyntaxNode} from "@lezer/common"
 import {localCompletionSource, outsideLiterals, snippets} from "./complete.js"
+import {completeWords} from "./complete-words.js"
 
 const bracketed =
   "ParenExpression ParenPattern ParenType TypeArguments UnpackModule " +
@@ -222,7 +223,7 @@ const constructors = [
 /// Autocompletion for OCaml's keywords and the parts of the standard library
 /// that are reached for often enough to be worth proposing.
 /// It also offers the snippets, and nothing inside strings and comments.
-export const ocamlCompletion: CompletionSource = outsideLiterals(completeFromList([
+export const ocamlCompletion: CompletionSource = outsideLiterals(completeWords([
   ...snippets,
   ...constructors,
   ...functions,
